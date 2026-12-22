@@ -1,10 +1,41 @@
 <!doctype html>
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#f7f5ee">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#15191c">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <title>Leseblatt</title>
 <style>
 *{box-sizing:border-box}body,dialog{background:#f7f5ee;color:#23231f;font:17px/1.55 Georgia,serif;margin:0}body{padding:0 6vw 6rem}main,header{max-width:680px;margin:auto}button,input,a{font:inherit;color:inherit}button,input{border:none;background:none;min-width:0;padding:10px;cursor:pointer}input{cursor:text;width:100%}button:active,button:hover,w:hover,w:focus{background:#dedbd0}svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round;display:block}form,header,.row{display:flex;align-items:center;gap:6px}form{border:1.5px solid;border-radius:5px;padding:5px 8px;background:#fffef980;font-size:20px}form input:focus{outline:none}form:focus-within{box-shadow:0 0 0 2px}form.home{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);width:min(88%,550px)}form button:last-child{border-left:1px solid #bbb8ad;padding-left:16px}header{position:sticky;top:0;background:#f7f5ee;border-bottom:1px solid #b5b2a8;margin-bottom:26px;font:15px system-ui;padding:6px 0;z-index:1}header span,.grow{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}h1{font-size:2.1em;line-height:1.1;font-weight:normal}h2{line-height:1.2;margin-top:1.6em}article{font-size:var(--size,21px);line-height:1.64;overflow-wrap:anywhere}article p{margin:.75em 0}w{cursor:pointer}small,.muted,footer{font:14px/1.5 system-ui;color:#605f57}footer{border-top:1px solid;margin-top:3rem;padding-top:1rem}.item{display:block;text-align:left;width:100%;padding:18px 0;border-bottom:1px solid #c8c5ba;overflow-wrap:anywhere}.item strong{display:block;font-size:22px}.item span{display:block;color:#56544c;margin-top:4px}.action,dialog button{border:1px solid;border-radius:4px;font:15px system-ui;margin:4px 0;min-height:44px}.dark,.dark:hover{background:#272722;color:white}dialog{margin:auto;width:min(94%,560px);border:1px solid;border-radius:7px;padding:20px;max-height:85dvh;overflow:auto;overscroll-behavior:contain}dialog::backdrop{background:#17171066}dialog input{border:1px solid;font:16px monospace}dialog .item{border:0;border-bottom:1px solid #ccc;font:16px Georgia;line-height:1.45}dialog .row{position:sticky;top:-20px;background:#f7f5ee;padding:10px 0}dialog h2{margin:5px 0;overflow-wrap:anywhere}.row{flex-wrap:wrap}.row .grow{min-width:60px}progress{position:absolute;bottom:-2px;width:100%;height:3px;accent-color:#252521}mark{background:#e4dfcf}html:has(dialog[open]){overflow:hidden}
+:root{color-scheme:dark;--paper:#15191c;--ink:#e6e2d8;--soft:#b4bdbe;--accent:#c5d8b0}
+body,dialog,header,dialog .row{background:var(--paper);color:var(--ink)}
+body{padding-bottom:calc(5rem + env(safe-area-inset-bottom))}
+header,footer,.item,dialog .item,form button:last-child,dialog,.action,dialog button{border-color:#454e51}
+form,dialog input,.exercise input,.exercise textarea{background:#20262a;border:1px solid #596365;color:var(--ink)}
+form{border-radius:10px;box-shadow:0 5px 32px #0002}
+form.home{width:min(92%,550px);padding:5px 3px;gap:1px}
+form.home input,form input{font-size:17px;padding:9px 2px}
+form button,form button:last-child{padding:10px 8px}
+input::placeholder,textarea::placeholder{color:#a4afb1}
+small,.muted,footer,.item span{color:var(--soft)}
+button:hover,w:hover,w:focus,button:active{background:#333d40}
+mark{background:#374835;color:#edf5de}
+.dark,.dark:hover{background:var(--accent);color:#141d15}
+a,summary,.pieces button,.score{color:var(--accent)}
+summary{cursor:pointer;padding:7px 0}
+dialog .row{position:static}
+dialog h2,.row h1{white-space:normal;overflow-wrap:anywhere}
+dialog{padding:17px;box-shadow:0 12px 60px #0008}
+dialog::backdrop{background:#000a}
+.sense{margin:.55em 0}
+.pieces{margin:10px 0}
+progress{accent-color:var(--accent)}
+.exercise{display:grid;background:none;border:none;padding:0;box-shadow:none;gap:18px}
+.exercise label{font:15px system-ui;color:var(--soft)}
+.exercise input,.exercise textarea{display:block;font:20px/1.5 Georgia,serif;width:100%;padding:12px;border-radius:6px;margin-top:7px;resize:vertical}
+.exercise button{font-size:17px;font-weight:bold}
+.score{font:48px Georgia,serif;margin-top:1.1em}
+blockquote{margin:1em 0;padding:12px 16px;border-left:2px solid var(--accent);font-size:23px;background:#20262a}
+article{line-height:1.72}section{overflow-wrap:anywhere}
+@media(max-width:430px){form input,form.home input{font-size:16px}form{gap:0;padding:5px 2px}form button,form button:last-child{padding:9px 6px}header{gap:0}header button{padding:9px}}
 </style>
 <body><main></main><dialog></dialog>
 <script>
@@ -6523,7 +6554,7 @@ var NostrTools = (() => {
 </script><script>
 'use strict'
 const main=document.querySelector('main'),box=document.querySelector('dialog'),N=NostrTools
-const icons={search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',book:'M5 3h14v18l-7-5-7 5z',back:'M21 12H3m8-8-8 8 8 8',close:'M5 5l14 14M19 5 5 19'}
+const icons={pen:'M4 16 16 4 20 8 8 20 3 21zM14 6l4 4M13 21h8',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',book:'M5 3h14v18l-7-5-7 5z',back:'M21 12H3m8-8-8 8 8 8',close:'M5 5l14 14M19 5 5 19'}
 function el(tag,parent,str='',cls=''){let x=document.createElement(tag);x.className=cls;x.textContent=str;parent.append(x);return x}
 function btn(p,label,fn,icon,cls=''){let b=el('button',p,icon?'':label,cls);b.type='button';b.title=label;b.setAttribute('aria-label',label);if(icon)b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[icon]+'"/></svg>';b.onclick=fn;return b}
 function action(p,s,f){return btn(p,s,f,null,'action')}
@@ -6533,16 +6564,16 @@ let size=21,positions={},page=0
 history.scrollRestoration='manual'
 function go(type='',q=''){positions[page]=scrollY;history.pushState({type,q,id:++page},'',location.pathname+location.search);render()}
 window.onpopstate=()=>{positions[page]=scrollY;page=history.state?.id||0;render(positions[page])}
-function searchbar(q=''){let f=el('form',main,'',q?'':'home');let b=btn(f,'Suchen',null,'search');b.type='submit';let i=el('input',f);i.type='search';i.placeholder='Wikipedia durchsuchen';i.setAttribute('aria-label',i.placeholder);i.value=q;i.maxLength=200;btn(f,'Gespeicherte Wörter',()=>go('list'),'book');f.onsubmit=e=>{e.preventDefault();if(i.value.trim())go('find',i.value.trim())}}
+function searchbar(q=''){let f=el('form',main,'',q?'':'home');let b=btn(f,'Suchen',null,'search');b.type='submit';let i=el('input',f);i.type='search';i.placeholder='Wort suchen';i.setAttribute('aria-label',i.placeholder);i.value=q;i.maxLength=200;btn(f,'Sätze üben',()=>go('practice'),'pen');btn(f,'Gespeicherte Wörter',()=>go('list'),'book');f.onsubmit=e=>{e.preventDefault();if(i.value.trim())go('find',i.value.trim())}}
 async function render(y=0){
 box.close();main.replaceChildren();window.onscroll=null;scrollTo(0,0)
 let {type,q}=history.state||{}
 if(!type)return searchbar()
-let h=el('header',main);btn(h,'Zurück',()=>history.back(),'back');el('span',h,type==='read'?q:type==='list'?'Wortliste':'Suchergebnisse')
+let h=el('header',main);btn(h,'Zurück',()=>history.back(),'back');el('span',h,type==='read'?q:type==='practice'?'Üben':type==='list'?'Wortliste':'Suchergebnisse')
 btn(h,'Startseite',()=>go(),'search')
 if(type==='read'){btn(h,'Schriftgröße',()=>{size=size>=29?17:size+2;document.body.style.setProperty('--size',size+'px')}).textContent='Aa';btn(h,'Wortliste',()=>go('list'),'book');await read(q,h)}
 if(type==='find'){searchbar(q);let r=el('div',main,'','row');el('h1',r,q,'grow');saveBtn(r,q);await results(el('section',main),q)}
-if(type==='list')await list()
+if(type==='practice')practice(q);if(type==='list')await list()
 if(h.isConnected)scrollTo(0,y)
 }
 async function wiki(params){
@@ -6551,7 +6582,7 @@ let data=await (await fetch(u,{signal:AbortSignal.timeout(20000)})).json()
 if(!data.query)throw Error();return data
 }
 function retry(p,f){el('p',p,'Wikipedia ist gerade nicht erreichbar.');action(p,'Erneut versuchen',f)}
-async function results(p,q,offset=0){
+async function articles(p,q,offset=0){
 let msg=el('p',p,'Suche läuft …','muted')
 try{
 let data=await wiki({list:'search',srsearch:q,sroffset:offset,srlimit:15,...(offset?{}:{titles:q,redirects:1})})
@@ -6561,8 +6592,8 @@ msg.remove()
 if(!items.length)el('p',p,'Keine passenden Artikel gefunden.')
 for(let x of items){let b=btn(p,x.title,()=>go('read',x.title),null,'item');b.replaceChildren();el('strong',b,x.title)
 let t=document.createElement('textarea');t.innerHTML=(x.snippet||'').replace(/<[^>]*>/g,'');let s=el('span',b);for(let part of t.value.split(/([\p{L}\p{M}]+)/u))lower(part)===lower(q)?el('mark',s,part):s.append(part)}
-if(data.continue?.sroffset){let more=action(p,'Weitere Treffer',()=>{more.remove();results(p,q,data.continue.sroffset)})}
-}catch{msg.remove();retry(p,()=>{p.replaceChildren();results(p,q)})}}
+if(data.continue?.sroffset){let more=action(p,'Weitere Treffer',()=>{more.remove();articles(p,q,data.continue.sroffset)})}
+}catch{msg.remove();retry(p,()=>{p.replaceChildren();articles(p,q)})}}
 function words(p,s){for(let part of s.split(/([\p{L}\p{M}]+)/u)){if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);a.onclick=()=>{let r=popup(part);saveBtn(r,part);results(el('section',box),part)}}}
 async function read(q,h){
 let a=el('article',main,'Artikel wird geladen …')
@@ -6636,7 +6667,7 @@ let r=el('div',p,'','row')
 function active(){return [...entries.values()].filter(x=>x[1]).sort((a,b)=>b[2]-a[2]).map(x=>x[0])}
 function draw(){area.replaceChildren();let items=active()
 if(!items.length)el('p',area,'Noch keine Wörter vorhanden.')
-for(let q of items){let row=el('div',area,'','row');btn(row,q,()=>go('find',q),null,'item grow');btn(row,'Entfernen',async()=>{if(busy||!confirm('„'+q+'“ entfernen?'))return;note.textContent='Speichern …';try{await sync(m=>m.set(lower(q),[q,false,Date.now()]));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Entfernen nicht bestätigt.'}},'close')}}
+for(let q of items){let row=el('div',area,'','row');btn(row,q,()=>go('find',q),null,'item grow');btn(row,'Üben',()=>go('practice',q),'pen');btn(row,'Entfernen',async()=>{if(busy||!confirm('„'+q+'“ entfernen?'))return;note.textContent='Speichern …';try{await sync(m=>m.set(lower(q),[q,false,Date.now()]));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Entfernen nicht bestätigt.'}},'close')}}
 action(r,'Aktualisieren',()=>{if(!busy)render()})
 action(r,'Schlüssel',()=>{popup('Geheimer Schlüssel');el('p',box,'Vertraulich aufbewahren. Nur der Schlüssel bleibt auf diesem Gerät gespeichert.');let i=el('input',box);i.value=secret;i.readOnly=true;i.onclick=()=>i.select();action(box,'Gerät trennen',()=>{if(busy||!confirm('Schlüssel gesichert? Ohne ihn ist kein erneuter Zugriff möglich.'))return;try{localStorage.removeItem(keyName)}catch{}secret=null;entries.clear();stamp=0;render()})})
 action(r,'Sichern',()=>{if(!active().length)return alert('Keine Wörter zum Sichern vorhanden.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([active().join('\n')],{type:'text/plain'}));a.download='Wortliste.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})
@@ -6645,5 +6676,241 @@ action(r,'Einlesen',()=>file.click())
 file.onchange=async()=>{try{let lines=(await file.files[0].text()).split(/\r?\n/).filter(Boolean);if(!lines.length||lines.some(s=>s.length>200)||!confirm(lines.length+' Wörter hinzufügen?'))return;note.textContent='Speichern …';await sync(m=>lines.forEach(q=>m.set(lower(q),[q,true,Date.now()])));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Einlesen fehlgeschlagen.'}}
 el('p',p,'Kostenlose Server können Daten löschen. „Sichern“ lädt eine unverschlüsselte Textdatei herunter.','muted')
 try{await sync();note.textContent='Online abgerufen';draw()}catch{note.textContent='Abruf fehlgeschlagen. Bitte erneut versuchen.';if(entries.size)draw()}}
+const memo=new Map(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
+const tokens=s=>s.match(/[\p{L}\p{M}]+/gu)||[]
+const clean=e=>e.textContent.replace(/\s+/g,' ').trim()
+const verbs=new Map(),forms=new Map()
+function register(v,s){let a=s.split(' ');verbs.set(v,a);for(let f of [v,...a])if(!forms.has(f))forms.set(f,v)}
+for(let line of [
+'lernen lerne lernst lernt lernen lernt lernen','schlafen schlafe schläfst schläft schlafen schlaft schlafen',
+'bereiten bereite bereitest bereitet bereiten bereitet bereiten','schneiden schneide schneidest schneidet schneiden schneidet schneiden',
+'sein bin bist ist sind seid sind','haben habe hast hat haben habt haben','werden werde wirst wird werden werdet werden',
+'lesen lese liest liest lesen lest lesen','fahren fahre fährst fährt fahren fahrt fahren','essen esse isst isst essen esst essen',
+'sehen sehe siehst sieht sehen seht sehen','sprechen spreche sprichst spricht sprechen sprecht sprechen','nehmen nehme nimmst nimmt nehmen nehmt nehmen',
+'gehen gehe gehst geht gehen geht gehen','können kann kannst kann können könnt können','wissen weiß weißt weiß wissen wisst wissen',
+'geben gebe gibst gibt geben gebt geben','laufen laufe läufst läuft laufen lauft laufen','müssen muss musst muss müssen müsst müssen',
+'wollen will willst will wollen wollt wollen','dürfen darf darfst darf dürfen dürft dürfen','mögen mag magst mag mögen mögt mögen'
+])register(line.split(' ')[0],line.split(' ').slice(1).join(' '))
+for(let v of 'arbeiten schreiben spielen kaufen machen wohnen kommen leben lieben sagen fragen suchen hören kochen reisen studieren verstehen trinken schwimmen helfen finden denken bleiben beginnen erzählen erklären besuchen versuchen beantworten bezahlen schneiden'.split(' ')){
+ if(verbs.has(v)||v==='helfen')continue
+ let stem=v.slice(0,-2),e=/[dt]$/.test(stem)?'e':''
+ register(v,[stem+'e',stem+e+(/[szßx]$/.test(stem)?'t':'st'),stem+e+'t',v,stem+e+'t',v].join(' '))
+}
+const pieces={'wirtschaft':['Wirt','-schaft'],'abschneiden':['ab-','schneiden'],'fortsetzen':['fort-','setzen'],'verstehen':['ver-','stehen'],'haustür':['Haus','Tür'],'handschuh':['Hand','Schuh'],'bahnhof':['Bahn','Hof'],'krankenhaus':['Kranken','Haus'],'buchhandlung':['Buch','Handlung'],'aufstehen':['auf-','stehen'],'einkaufen':['ein-','kaufen']}
+const partsFor=v=>pieces[lower(v)]||[]
+for(let f of verbs.get('schneiden'))forms.set('ab'+f,'abschneiden')
+for(let pair of ['geschnitten schneiden','abgeschnitten abschneiden','schnitt schneiden','abschnitt abschneiden','gelernt lernen','schlief schlafen','geschlafen schlafen','ging gehen','gegangen gehen','gewesen sein','war sein','vorbereitet vorbereiten'])forms.set(...pair.split(' '))
+function dictionary(q){
+ if(memo.has(q))return memo.get(q)
+ let task=(async()=>{
+ let url=new URL('https://de.wiktionary.org/w/api.php')
+ url.search=new URLSearchParams({action:'parse',page:q,prop:'text',format:'json',origin:'*'})
+ let data=await (await fetch(url,{signal:AbortSignal.timeout(8500)})).json()
+ if(!data.parse){if(data.error?.code==='missingtitle')return null;throw Error()}
+ let root=document.createElement('template');root.innerHTML=data.parse.text['*']
+ let on=false,found=false,defs=[],origin=[],lemma='',verb=false,rows=[]
+ for(let node of root.content.querySelectorAll('h2,h3,p,li,tr')){
+ let t=clean(node)
+ if(node.matches('h2')){on=t.includes('(Deutsch)');found||=on;continue}
+ if(!on)continue
+ if(node.matches('h3')&&/^Verb\b/.test(t))verb=true
+ if(node.matches('li')&&/des Verbs?\s/.test(t)){let a=node.querySelector('b a');if(a)lemma=clean(a)}
+ if(node.matches('tr')){
+ let a=node.querySelector('a[title^="Flexion:"]');if(a&&t.includes('Konjugation'))lemma=a.title.slice(8)
+ let c=Array.from(node.cells,clean)
+ if(c[0]==='Präsens'&&c.includes('ich'))rows=[c.at(-1)]
+ else if(rows.length===1&&c[0]==='du'||rows.length===2&&c[0]?.startsWith('er,'))rows.push(c.at(-1))
+ }
+ if(node.matches('p')&&/^(Bedeutungen|Herkunft):/.test(t)){
+ for(let n=node.nextElementSibling;n&&n.matches('dl,ul,ol');n=n.nextElementSibling){
+ if(t.startsWith('Herkunft'))origin.push(...Array.from(n.querySelectorAll('a'),clean))
+ else for(let dd of n.querySelectorAll('dd')){let d=clean(dd).replace(/\[\d+\]$/,'');if(d)defs.push(d)}
+ }}
+ }
+ if(!found)return null
+ if(rows.length===3){
+ verb=true
+ let a=rows.map(s=>tokens(s)[0]),tail=tokens(rows[0])[1]
+ if(tail&&q.startsWith(tail))pieces[q]=[tail+'-',q.slice(tail.length)]
+ if(a.every(Boolean)&&!verbs.has(q)&&!a.some(x=>['ich','du','er','sich'].includes(x))){
+ let base=tail&&q.startsWith(tail)?q.slice(tail.length):q
+ let pl=base.replace(/en$|n$/,'')
+ register(q,[...a,base,pl+(/[td]$/.test(pl)?'et':'t'),base].join(' '))
+ }}
+ return {q,defs:[...new Set(defs)],origin,lemma:verb?'':lemma,verb}
+ })().catch(()=>{memo.delete(q);return null})
+ memo.set(q,task);return task
+}
+async function analyse(raw){
+ let k=lower(raw),s=k==='abscnheidet'?'abschneidet':raw
+ if(/\s/.test(s))return {q:s,parts:[]}
+ let key=lower(s),v=forms.get(key)
+ let q=key==='wirtschaft'?'Wirtschaft':s
+ if(v&&(!/^[A-ZÄÖÜ]/.test(q)||!await dictionary(q)))q=v
+ let d=await dictionary(q)
+ if(!d&&!q.includes('-')){
+ let alt=q===key?cap(q):key
+ let other=await dictionary(alt)
+ if(other){q=alt;d=other}}
+ if(d?.lemma&&d.lemma!==q){q=d.lemma;d=await dictionary(q)}
+ let parts=partsFor(q);if(q==='bereiten')return {q,d,parts:[]}
+ if(!parts.length&&d){
+ if(d.verb&&d.origin.length===0&&q.startsWith('fort')&&q.length>7)parts=['fort-',q.slice(4)]
+ let links=d.origin.filter(x=>/^-?\p{L}{2,}-?$/u.test(x))
+ for(let x of links)for(let y of links){
+ let a=lower(x.replace('-','')),b=lower(y.replace('-',''))
+ if(['','s','es','n','en','er','e'].some(j=>a+j+b===lower(q)))parts=[x,y]}
+ if(!parts.length&&d.verb){
+ let m=q.match(/^(zurück|weiter|zusammen|heraus|vorbei|fort|nach|auf|aus|ein|vor|mit|ver|ent|zer|über|ab|an|zu|be|er)(.{3,})$/)
+ if(m&&links.includes(m[2]))parts=[m[1]+'-',m[2]]}
+ if(!parts.length&&/^[A-ZÄÖÜ]/.test(q)){
+ let m=q.match(/^(.{3,})(schaft|heit|keit|ung|lichkeit|tum|nis)$/)
+ if(m&&links.some(x=>lower(x)===lower(m[1])))parts=[m[1],'-'+m[2]]}
+ }
+ return {q,d,parts}
+}
+function source(p,q){
+ let a=el('a',p,'Wiktionary · '+q);a.href='https://de.wiktionary.org/wiki/'+encodeURIComponent(q);a.target='_blank';a.rel='noopener'
+}
+function definitions(p,q,d){
+ let title=el('div',p,'','muted');source(title,q)
+ if(!d?.defs.length){el('p',p,'Keine deutsche Erklärung abrufbar.','muted');return}
+ let more
+ d.defs.forEach((x,i)=>{if(i===3){more=el('details',p);el('summary',more,'Weitere Bedeutungen')}words(el('p',more||p,'','sense'),x)})
+}
+async function results(p,raw){
+ let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
+ let {q,d,parts}=await analyse(raw)
+ if(!p.isConnected)return
+ status.remove()
+ if(q!==raw)el('small',p,lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)?'Infinitiv':'Grundform')
+ let head=el('div',p,'','row')
+ if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
+ action(head,'Üben',()=>go('practice',q))
+ if(parts.length){
+ let line=el('div',p,'','row pieces')
+ parts.forEach((part,i)=>{if(i)el('span',line,'+');action(line,part,()=>go('find',part))})
+ for(let part of parts){
+ let sub=el('details',p);el('summary',sub,'Bedeutung von „'+part+'“')
+ sub.ontoggle=async()=>{if(!sub.open||sub.dataset.loaded)return;sub.dataset.loaded='1';definitions(sub,part,await dictionary(part))}}
+ }
+ if(!q.includes(' '))definitions(p,q,d)
+ let foot=el('div',p,'','muted');let cc=el('a',foot,'Wörterbuchauszüge · CC BY-SA 4.0');cc.href='https://creativecommons.org/licenses/by-sa/4.0/deed.de';cc.target='_blank'
+ if(q!==raw)action(p,'Auch nach „'+raw+'“ suchen',()=>{let section=el('section',p);articles(section,raw);section.scrollIntoView()})
+ el('h3',p,'Wikipedia · '+q)
+ await articles(el('section',p),q)
+}
+const persons={ich:0,du:1,er:2,sie:2,es:2,man:2,wir:3,ihr:4}
+function ruleCheck(target,input){
+ const text=input.trim(),original=tokens(text),a=original.map(lower),v=lower(target)
+ let table=verbs.get(v),prefix=partsFor(v)[0]?.endsWith('-')&&!/^(be|ent|er|ver|zer|miss|emp|ge)-$/.test(partsFor(v)[0])?partsFor(v)[0].slice(0,-1):''
+ if(!table&&prefix)table=verbs.get(v.slice(prefix.length))
+ let at=a.findIndex(x=>x===v||table?.includes(x)||forms.get(x)===v)
+ let issues=[],edited=original.slice(),checks=[],expected='',subject='',ambiguous=false
+ function change(i,val,why){edited[i]=val;issues.push(why)}
+ if(!a.length)return null
+ if(at<0&&table&&a.length>=2&&Object.hasOwn(persons,a[0])){
+ let near=table.find(f=>distance(f,a[1])===1&&a[1].length>=4)
+ if(near&&!forms.has(a[1]))at=1}
+ if(at<0)return {missing:true,term:v}
+ checks.push('Zielwort')
+ if(original[0]!==cap(original[0]))change(0,cap(original[0]),'Am Satzanfang schreibt man groß.')
+ checks.push('Satzanfang')
+ let pron=a.findIndex(x=>Object.hasOwn(persons,x))
+ let simple=table&&pron>=0&&a.length>1&&!/[,;:]/.test(text)&&!/[.!?]\s+\p{L}/u.test(text)&&!a.some(x=>['weil','dass','ob','wenn','als','obwohl','damit','bevor','nachdem','bis'].includes(x))&&a.filter(x=>Object.hasOwn(persons,x)).length===1
+ if(simple&&a.some((x,i)=>i!==at&&['werden','sein','haben','wollen','können','müssen','dürfen','mögen','sollen'].includes(forms.get(x)||x)))simple=false
+ if(simple&&forms.get(a[at])===v&&!table.includes(a[at])&&a[at]!==v&&!prefix)simple=false
+ if(simple&&a[at]===v&&pron===0&&at>1&&forms.has(a[1]))simple=false
+ if(simple&&pron>0&&at!==1&&at!==0)simple=false
+ if(simple&&pron===0&&at===a.length-1&&at>1&&['zu','und','oder'].some(x=>a.includes(x)))simple=false
+ if(simple){
+ let n=persons[a[pron]];subject=a[pron]
+ if(subject==='sie'){if(a[at]===table[5])n=5;else if(a[at]!==table[2])ambiguous=true}
+ expected=table[n]
+ if(!ambiguous){
+ checks.push('Person und Verbform')
+ let correct=at===0?cap(expected):expected
+ if(edited[at]!==correct)change(at,correct,'Zu „'+subject+'“ gehört im Präsens „'+expected+'“.')
+ if(pron===0&&at>1){let x=edited.splice(at,1)[0];edited.splice(1,0,x);issues.push('Im Aussagesatz steht das gebeugte Verb an zweiter Stelle.')}
+ checks.push('Verbstellung')
+ if(prefix&&a.at(-1)!==prefix){edited.push(prefix);issues.push('Der abtrennbare Verbzusatz „'+prefix+'“ steht am Satzende.')}
+ }
+ }
+ if(!table&&/^[A-ZÄÖÜ]/.test(target)&&a[at]===v){
+ checks.push('Großschreibung des Nomens')
+ if(edited[at]!==target)change(at,target,'Nomen schreibt man groß.')}
+ if(simple&&a.length===3&&['lernen','sprechen','verstehen','studieren'].includes(v)&&a[2]!=='deutsch'&&distance(a[2],'deutsch')===1){
+ let i=edited.findIndex(x=>lower(x)===a[2]);if(i>=0)change(i,'Deutsch','Meinst du die Sprache „Deutsch“?')}
+ if(!prefix&&a.includes('deutsch')&&['lernen','sprechen','verstehen','studieren'].includes(v)&&a.length===3&&simple){
+ let i=edited.indexOf('deutsch');if(i>=0)change(i,'Deutsch','Die Sprache als Nomen schreibt man groß.')}
+ let j=0,fix=text.replace(/[\p{L}\p{M}]+/gu,()=>edited[j++])
+ if(edited.length>j)fix=fix.replace(/([.!?]*)$/,' '+edited.slice(j).join(' ')+'$1')
+ let score=Math.max(0,100-Math.round(100*issues.length/a.length))
+ return {score,issues,checks,fix,term:expected||a[at],subject,valid:simple&&!ambiguous&&at>0,typed:a[at],ambiguous}
+}
+function distance(a,b){
+ let r=Array.from({length:b.length+1},(_,i)=>i)
+ for(let x of a){let prev=r;r=[prev[0]+1];for(let i=1;i<=b.length;i++)r[i]=Math.min(prev[i]+1,r[i-1]+1,prev[i-1]+(x===b[i-1]?0:1))}
+ return r[b.length]
+}
+async function compare(out,report,text){
+ let label=el('h3',out,'Sprachvergleich · Wikipedia'),note=el('p',out,'Belege werden gesucht …','muted')
+ const term=report.term,subject=report.subject,needle=subject?subject+' '+term:term
+ const search=async q=>(await wiki({list:'search',srsearch:'"'+q+'"',srlimit:12,srprop:'snippet'})).query.search
+ try{
+ let hits=await search(needle)
+ if(subject&&report.typed!==term){
+ let original=subject+' '+report.typed
+ let other=await search(original).catch(()=>[])
+ let n=other.filter(h=>(' '+tokens(lower(h.snippet.replace(/<[^>]*>/g,''))).join(' ')+' ').includes(' '+original+' ')).length
+ el('p',out,'Zum Vergleich: „'+original+'“ in '+n+' von '+other.length+' geprüften Ausschnitten der ursprünglichen Suche.','muted')
+ }
+ if(subject&&hits.length<3)hits.push(...await search(term))
+ let samples=[],seen=new Set(),given=tokens(lower(text))
+ for(let hit of hits){
+ if(seen.has(hit.pageid))continue
+ let tmp=document.createElement('textarea');tmp.innerHTML=hit.snippet.replace(/<[^>]*>/g,'')
+ let str=tmp.value,arr=tokens(lower(str))
+ if(!arr.includes(term))continue
+ seen.add(hit.pageid)
+ let same=(' '+arr.join(' ')+' ').includes(' '+needle+' '),shared=new Set(given.filter(x=>arr.includes(x)))
+ samples.push({hit,str,same,rank:shared.size+(same?5:0)})}
+ note.textContent=samples.length?samples.filter(x=>x.same).length+' von '+samples.length+' geprüften Ausschnitten enthalten „'+needle+'“. Die Häufigkeit ist keine Grammatiknote.':'Kein passender Ausschnitt gefunden. Das allein ist kein Fehler.'
+ for(let {hit,str} of samples.sort((a,b)=>b.rank-a.rank).slice(0,3)){
+ let b=btn(out,hit.title,()=>go('read',hit.title),null,'item');b.replaceChildren();el('strong',b,hit.title)
+ let line=el('span',b);for(let s of str.split(/([\p{L}\p{M}]+)/u))given.includes(lower(s))||lower(s)===term?el('mark',line,s):line.append(s)}
+ }catch{note.textContent='Wikipedia ist gerade nicht erreichbar.';action(out,'Vergleich wiederholen',()=>{out.replaceChildren();compare(out,report,text)})}
+}
+function practice(q){
+ el('h1',main,'Sätze üben')
+ let f=el('form',main,'','exercise')
+ let l=el('label',f,'Zielwort');let term=el('input',l);term.value=q||'';term.placeholder='lernen';term.required=true;term.maxLength=60;term.autocapitalize='none'
+ let l2=el('label',f,'Dein Satz');let sentence=el('textarea',l2);sentence.placeholder='Ich lerne Deutsch.';sentence.required=true;sentence.maxLength=350;sentence.rows=3;sentence.lang='de'
+ let submit=el('button',f,'Satz prüfen','action dark')
+ el('p',main,'Für die Verbprüfung eignet sich ein kurzer Hauptsatz im Präsens mit einem Personalpronomen. Die Prüfung erfasst nicht alle Fehler.','muted')
+ let out=el('section',main);out.setAttribute('aria-live','polite')
+ f.oninput=()=>out.replaceChildren()
+ f.onsubmit=async e=>{
+ e.preventDefault();out.replaceChildren()
+ let s=sentence.value.trim(),t=term.value.trim()
+ if(!tokens(s).length||tokens(t).length!==1||tokens(s).length<2){el('p',out,'Bitte gib ein Zielwort und einen vollständigen Satz ein.');return}
+ let stage=el('div',out),wait=el('p',stage,'Wortform wird geprüft …')
+ let {q:v}=await analyse(t)
+ if(!stage.isConnected)return
+ let r=ruleCheck(v,s);wait.remove()
+ if(r.missing){el('p',stage,'„'+v+'“ oder eine passende Wortform wurde nicht erkannt.');action(stage,'Wort nachschlagen',()=>go('find',v));return}
+ if(r.valid){
+ el('div',stage,r.score+' %','score')
+ el('p',stage,(100-r.score)+' % Fehleranteil · '+r.issues.length+(r.issues.length===1?' Korrektur bei ':' Korrekturen bei ')+tokens(s).length+' Wörtern.','muted')
+ el('p',stage,'Geschätzter Wert: Pro Korrektur wird ein Wortanteil abgezogen. 100 % bedeutet, dass die geprüften Regeln erfüllt sind.','muted')
+ }else el('h3',stage,r.ambiguous?'„Sie“ ist mehrdeutig.':'Keine sichere Gesamtwertung')
+ el('p',stage,'Geprüft: '+r.checks.join(' · '),'muted')
+ for(let reason of r.issues)el('p',stage,reason)
+ if(r.issues.length){let fixed=ruleCheck(v,r.fix);el('h3',stage,fixed?.valid&&fixed.score===100?'Korrektur · 100 %':'Vorschlag');el('blockquote',stage,r.fix)}
+ else if(r.valid)el('blockquote',stage,s)
+ else el('p',stage,'Das Zielwort wurde erkannt. Für diesen Satz ist nur ein eingeschränkter Vergleich möglich.')
+ let group=el('div',stage);compare(group,r,s)
+ }
+}
 render()
 </script></body></html>
