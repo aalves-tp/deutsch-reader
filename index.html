@@ -38,6 +38,33 @@ article{line-height:1.72}section{overflow-wrap:anywhere}
 @media(max-width:430px){form input,form.home input{font-size:16px}form{gap:0;padding:5px 2px}form button,form button:last-child{padding:9px 6px}header{gap:0}header button{padding:9px}}
 body{position:relative;min-height:100vh;min-height:100dvh}
 #release{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:12px/1.5 system-ui;letter-spacing:.04em;color:var(--soft);border:0;margin:0;padding:0;pointer-events:none}
+.trailHost{position:sticky;top:57px;z-index:1;background:var(--paper)}
+.trail{background:var(--paper);border-bottom:1px solid #414a4b;margin:0 0 14px;padding:2px 0 6px}
+header:has(+.trailHost){margin-bottom:0}
+.trailTop,.trailLine,.strip{display:flex;align-items:center}
+.trailTop small{flex:1;font-size:12px}
+.trail button,.chainCard button{border:0;margin:0;min-height:38px;font:14px system-ui;padding:7px;color:var(--accent);border-radius:5px}
+.trailTop button{font-size:13px;padding:5px}
+.trail button:disabled{opacity:.28}
+.trail .next{transform:rotate(180deg)}
+.strip{position:relative;overflow-x:auto;flex:1;gap:3px;scrollbar-width:none;white-space:nowrap}
+.strip button,.chainCard .row:last-child button{font:18px Georgia,serif}
+.strip button{flex:none;max-width:85%;overflow:hidden;text-overflow:ellipsis}
+.strip [aria-current]{background:var(--accent);color:var(--paper)}
+dialog .trail{position:sticky;top:-17px;z-index:2}
+.chainCard{border-bottom:1px solid #414a4b;padding:12px 0}
+.chainCard .row:last-child button{overflow-wrap:anywhere;max-width:100%}
+.tabs button[aria-pressed=true]{color:var(--paper);background:var(--accent)}
+@media(max-width:430px){.trailHost{top:55px}.trailTop small{font-size:11px}}
+dialog.withChain[open]{display:flex;flex-direction:column;max-height:88vh;max-height:88dvh;overflow:hidden;padding:12px}
+dialog.withChain>.row{padding:0;max-height:22vh;overflow:auto;flex:none}
+dialog.withChain>.trail{position:relative;top:auto;display:block;flex:none;background:#222e30;border:1px solid #51605c;border-radius:8px;padding:3px 6px 6px;margin:8px 0}
+dialog.withChain>.trail .trailTop{flex-wrap:wrap}
+dialog.withChain>.trail .trailTop small{font-weight:600;color:#e4eed8;font-size:13px;min-width:104px}
+dialog.withChain>.trail .buildTag{display:block;font-size:10px;line-height:1.2;padding-left:3px;margin:-4px 0 4px}
+dialog.withChain>section{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 5px}
+dialog.withChain .strip{min-width:0}
+@media(max-height:480px){dialog.withChain[open]{max-height:96dvh;padding:4px}dialog.withChain>.trail{margin:2px;padding:0 4px}dialog.withChain>.trail .buildTag{display:none}}
 </style>
 <body><main></main><footer id="release">Leseblatt · Version 1.0.1</footer><dialog></dialog>
 <script>
@@ -6560,19 +6587,22 @@ const icons={pen:'M4 16 16 4 20 8 8 20 3 21zM14 6l4 4M13 21h8',search:'M17 10a7 
 function el(tag,parent,str='',cls=''){let x=document.createElement(tag);x.className=cls;x.textContent=str;parent.append(x);return x}
 function btn(p,label,fn,icon,cls=''){let b=el('button',p,icon?'':label,cls);b.type='button';b.title=label;b.setAttribute('aria-label',label);if(icon)b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[icon]+'"/></svg>';b.onclick=fn;return b}
 function action(p,s,f){return btn(p,s,f,null,'action')}
-function popup(title){box.replaceChildren();const r=el('div',box,'','row');el('h2',r,title,'grow');btn(r,'Schließen',()=>box.close(),'close');if(!box.open)box.showModal();box.scrollTop=0;return r}
+function popup(title){box.classList.remove("withChain");box.replaceChildren();const r=el('div',box,'','row');el('h2',r,title,'grow');btn(r,'Schließen',()=>box.close(),'close');if(!box.open)box.showModal();box.scrollTop=0;return r}
 const lower=s=>s.toLocaleLowerCase('de')
 let size=21,positions={},page=0
 history.scrollRestoration='manual'
-function go(type='',q=''){positions[page]=scrollY;history.pushState({type,q,id:++page},'',location.pathname+location.search);render()}
+function go(type='',q='',keep=false){
+if(type==='find'&&!keep){trail=[q];cursor=0}
+positions[page]=scrollY;history.pushState({type,q,trail,cursor,id:++page},'',location.pathname+location.search);render()}
 window.onpopstate=()=>{positions[page]=scrollY;page=history.state?.id||0;render(positions[page])}
-function searchbar(q=''){let f=el('form',main,'',q?'':'home');let b=btn(f,'Suchen',null,'search');b.type='submit';let i=el('input',f);i.type='search';i.placeholder='Wort suchen';i.setAttribute('aria-label',i.placeholder);i.value=q;i.maxLength=200;btn(f,'Sätze üben',()=>go('practice'),'pen');btn(f,'Gespeicherte Wörter',()=>go('list'),'book');f.onsubmit=e=>{e.preventDefault();if(i.value.trim())go('find',i.value.trim())}}
+function searchbar(q=''){let f=el('form',main,'',q?'':'home');let b=btn(f,'Suchen',null,'search');b.type='submit';let i=el('input',f);i.type='search';i.placeholder='Wort suchen';i.setAttribute('aria-label',i.placeholder);i.value=q;i.maxLength=200;btn(f,'Sätze üben',()=>go('practice'),'pen');btn(f,'Gespeicherte Wörter',()=>go('list'),'book');f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){let term=i.value.trim();if(q)insertWord(term);go('find',term,!!q)}}}
 async function render(y=0){
-box.close();main.replaceChildren();window.onscroll=null;scrollTo(0,0)
-let {type,q}=history.state||{}
+box.close();box.replaceChildren();main.replaceChildren();window.onscroll=null;scrollTo(0,0)
+let {type,q}=history.state||{};if(!trail.length&&type==='find'){trail=[q];cursor=0}
 if(!type)return searchbar()
 let h=el('header',main);btn(h,'Zurück',()=>history.back(),'back');el('span',h,type==='read'?q:type==='practice'?'Üben':type==='list'?'Wortliste':'Suchergebnisse')
 btn(h,'Startseite',()=>go(),'search')
+if(type==='read'||type==='find'){let host=el('div',main,'','trailHost');trailBar(host)}
 if(type==='read'){btn(h,'Schriftgröße',()=>{size=size>=29?17:size+2;document.body.style.setProperty('--size',size+'px')}).textContent='Aa';btn(h,'Wortliste',()=>go('list'),'book');await read(q,h)}
 if(type==='find'){searchbar(q);let r=el('div',main,'','row');el('h1',r,q,'grow');saveBtn(r,q);await results(el('section',main),q)}
 if(type==='practice')practice(q);if(type==='list')await list()
@@ -6596,7 +6626,7 @@ for(let x of items){let b=btn(p,x.title,()=>go('read',x.title),null,'item');b.re
 let t=document.createElement('textarea');t.innerHTML=(x.snippet||'').replace(/<[^>]*>/g,'');let s=el('span',b);for(let part of t.value.split(/([\p{L}\p{M}]+)/u))lower(part)===lower(q)?el('mark',s,part):s.append(part)}
 if(data.continue?.sroffset){let more=action(p,'Weitere Treffer',()=>{more.remove();articles(p,q,data.continue.sroffset)})}
 }catch{msg.remove();retry(p,()=>{p.replaceChildren();articles(p,q)})}}
-function words(p,s){for(let part of s.split(/([\p{L}\p{M}]+)/u)){if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);a.onclick=()=>{let r=popup(part);saveBtn(r,part);results(el('section',box),part)}}}
+function words(p,s){for(let part of s.split(/([\p{L}\p{M}]+)/u)){if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);a.onclick=()=>openWord(part)}}
 async function read(q,h){
 let a=el('article',main,'Artikel wird geladen …')
 try{let d=await wiki({prop:'extracts',explaintext:1,titles:q,redirects:1}),x=Object.values(d.query.pages)[0]
@@ -6613,8 +6643,8 @@ let secret,entries=new Map(),stamp=0,busy=false
 try{secret=localStorage.getItem(keyName)}catch{}
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
 function connect(after){
-popup('Meine Wortliste')
-el('p',box,'Die Wörter werden verschlüsselt auf kostenlosen öffentlichen Nostr-Servern gespeichert. Zeitpunkt und öffentliche Kennung sind sichtbar. Die Server können Daten löschen. Regelmäßige Sicherungen schützen vor Verlust.')
+popup('Meine Sammlung')
+el('p',box,'Wörter und Ketten werden verschlüsselt auf kostenlosen öffentlichen Nostr-Servern gespeichert. Zeitpunkt und öffentliche Kennung sind sichtbar. Die Server können Daten löschen. Regelmäßige Sicherungen schützen vor Verlust.')
 el('p',box,'Nach dem Löschen der Browserdaten brauchst du deinen geheimen Schlüssel. Bewahre ihn sicher auf. Wer ihn kennt, kann die Liste lesen und ändern.')
 let i=el('input',box);i.placeholder='Schlüssel einfügen';i.autocomplete='off';i.spellcheck=false
 let r=el('div',box,'','row')
@@ -6662,21 +6692,32 @@ try{await sync(m=>m.set(lower(q),[q,true,Date.now()]));b.textContent='✓ Gespei
 catch{b.textContent='Nicht bestätigt · Erneut versuchen';b.disabled=false}})
 }
 async function list(){
-let p=el('section',main);el('h1',p,'Meine Wörter')
-if(!secret){action(p,'Wortliste verbinden',()=>connect(()=>render()));return}
+let p=el('section',main);el('h1',p,'Sammlung')
+let chains=history.state?.q==='chains'
+let tabs=el('div',p,'','row tabs')
+let wordTab=action(tabs,'Wörter',()=>{chains=false;draw()}),chainTab=action(tabs,'Wortketten',()=>{chains=true;draw()})
+function tabsUpdate(){wordTab.setAttribute('aria-pressed',!chains);chainTab.setAttribute('aria-pressed',chains);history.replaceState({...history.state,q:chains?'chains':''},'')}
+tabsUpdate()
+if(trail.length){action(p,'Aktuelle Kette öffnen',()=>showWord(cursor))}
+
+if(!secret){wordTab.onclick=()=>{chains=false;tabsUpdate()};chainTab.onclick=()=>{chains=true;tabsUpdate()};action(p,'Sammlung verbinden',()=>connect(()=>render()));return}
 let note=el('p',p,'Wortliste wird geladen …','muted'),area=el('div',p)
 let r=el('div',p,'','row')
-function active(){return [...entries.values()].filter(x=>x[1]).sort((a,b)=>b[2]-a[2]).map(x=>x[0])}
-function draw(){area.replaceChildren();let items=active()
+function active(){return [...entries.values()].filter(x=>x[1]&&!x[3]).sort((a,b)=>b[2]-a[2]).map(x=>x[0])}
+function draw(){tabsUpdate();area.replaceChildren();if(chains)return chainList(area,draw,note);let items=active()
 if(!items.length)el('p',area,'Noch keine Wörter vorhanden.')
 for(let q of items){let row=el('div',area,'','row');btn(row,q,()=>go('find',q),null,'item grow');btn(row,'Üben',()=>go('practice',q),'pen');btn(row,'Entfernen',async()=>{if(busy||!confirm('„'+q+'“ entfernen?'))return;note.textContent='Speichern …';try{await sync(m=>m.set(lower(q),[q,false,Date.now()]));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Entfernen nicht bestätigt.'}},'close')}}
 action(r,'Aktualisieren',()=>{if(!busy)render()})
 action(r,'Schlüssel',()=>{popup('Geheimer Schlüssel');el('p',box,'Vertraulich aufbewahren. Nur der Schlüssel bleibt auf diesem Gerät gespeichert.');let i=el('input',box);i.value=secret;i.readOnly=true;i.onclick=()=>i.select();action(box,'Gerät trennen',()=>{if(busy||!confirm('Schlüssel gesichert? Ohne ihn ist kein erneuter Zugriff möglich.'))return;try{localStorage.removeItem(keyName)}catch{}secret=null;entries.clear();stamp=0;render()})})
-action(r,'Sichern',()=>{if(!active().length)return alert('Keine Wörter zum Sichern vorhanden.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([active().join('\n')],{type:'text/plain'}));a.download='Wortliste.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})
-let file=el('input',p);file.type='file';file.hidden=true;file.accept='.txt'
+action(r,'Sichern',()=>{let saved=savedChains().map(x=>x[3]);if(!active().length&&!saved.length)return alert('Die Sammlung ist leer.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({woerter:active(),ketten:saved},null,2)],{type:'text/plain'}));a.download='Leseblatt-Sammlung.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})
+let file=el('input',p);file.type='file';file.hidden=true;file.accept='.txt,.json'
 action(r,'Einlesen',()=>file.click())
-file.onchange=async()=>{try{let lines=(await file.files[0].text()).split(/\r?\n/).filter(Boolean);if(!lines.length||lines.some(s=>s.length>200)||!confirm(lines.length+' Wörter hinzufügen?'))return;note.textContent='Speichern …';await sync(m=>lines.forEach(q=>m.set(lower(q),[q,true,Date.now()])));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Einlesen fehlgeschlagen.'}}
-el('p',p,'Kostenlose Server können Daten löschen. „Sichern“ lädt eine unverschlüsselte Textdatei herunter.','muted')
+file.onchange=async()=>{try{let text=await file.files[0].text(),data=file.files[0].name.toLowerCase().endsWith('.json')?JSON.parse(text):{woerter:text.split(/\r?\n/).filter(Boolean),ketten:[]}
+let {woerter:lines,ketten:sets}=data
+if(!Array.isArray(lines)||!Array.isArray(sets)||!sets.every(validTrail)||lines.some(s=>typeof s!=='string'||s.length>500||s.includes('\0')))throw Error()
+if(!confirm(lines.length+' Wörter und '+sets.length+' Ketten hinzufügen?'))return
+note.textContent='Speichern …';await sync(m=>{lines.forEach(q=>m.set(lower(q),[q,true,Date.now()]));for(let a of sets){let id=chainId(a);m.set(lower(id),[id,true,Date.now(),a])}});draw();note.textContent='Online gespeichert.'}catch{note.textContent='Einlesen fehlgeschlagen.'}}
+el('p',p,'Kostenlose Server können Daten löschen. „Sichern“ lädt Wörter und Ketten als unverschlüsselte Datei herunter.','muted')
 try{await sync();note.textContent='Online abgerufen';draw()}catch{note.textContent='Abruf fehlgeschlagen. Bitte erneut versuchen.';if(entries.size)draw()}}
 const memo=new Map(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const tokens=s=>s.match(/[\p{L}\p{M}]+/gu)||[]
@@ -6914,5 +6955,86 @@ function practice(q){
  let group=el('div',stage);compare(group,r,s)
  }
 }
+let trail=history.state?.trail||[],cursor=history.state?.cursor??-1
+function rememberTrail(){
+ history.replaceState({...history.state,trail,cursor},'')
+}
+function insertWord(q){
+ if(trail[cursor]!==q){trail.splice(++cursor,0,q)}
+ rememberTrail()
+}
+function openWord(q){
+ insertWord(q)
+ showWord(cursor)
+}
+function showWord(i){
+ if(!trail[i])return
+ cursor=i;rememberTrail()
+ const q=trail[i],row=popup(q)
+ saveBtn(row,q)
+ trailBar(box)
+ results(el('section',box),q)
+ refreshBar()
+}
+function refreshBar(){
+ let container=main.querySelector('.trailHost')
+ if(container){container.replaceChildren();trailBar(container)}
+}
+function validTrail(a){return Array.isArray(a)&&a.length&&a.every(x=>typeof x==='string'&&x.trim()&&x.length<=500)}
+function chainId(a){return '\u0000kette:'+JSON.stringify(a)}
+function savedChains(){
+ return [...entries.values()].filter(x=>x[1]&&validTrail(x[3])).sort((a,b)=>b[2]-a[2])
+}
+function trailBar(parent){
+ if(!trail.length)return
+ const bar=el('nav',parent,'','trail');if(parent===box)box.classList.add('withChain')
+ bar.setAttribute('aria-label','Wortkette')
+ const top=el('div',bar,'','trailTop')
+ el('small',top,'Wortkette · '+(cursor+1)+' / '+trail.length)
+ btn(top,'Neu',()=>{if(trail.length>1&&!confirm('Neue Kette mit „'+trail[cursor]+'“ beginnen? Ungespeicherte Schritte gehen verloren.'))return;trail=[trail[cursor]];showWord(0)})
+ const save=btn(top,'Kette speichern',async function store(){
+ if(!secret)return connect(()=>{showWord(cursor);box.querySelector('.trailSave').click()})
+ const a=trail.slice(),id=chainId(a)
+ save.disabled=true;save.textContent='Speichern …'
+ try{await sync(m=>m.set(lower(id),[id,true,Date.now(),a]));save.textContent='✓ Gespeichert';refreshBar()}
+ catch{save.textContent='Erneut versuchen';save.disabled=false}
+ },null,'trailSave')
+ if(entries.get(lower(chainId(trail)))?.[1])save.textContent='✓ Gespeichert'
+ btn(top,'Wortketten',()=>go('list','chains'),'book')
+ if(parent===box)el('small',bar,'Version '+appVersion,'buildTag')
+ const row=el('div',bar,'','trailLine')
+ btn(row,'Vorheriges Wort',()=>showWord(cursor-1),'back').disabled=cursor===0
+ const strip=el('div',row,'','strip')
+ let current
+ trail.forEach((q,i)=>{
+ if(i)el('span',strip,'›')
+ let b=btn(strip,q,()=>showWord(i))
+ if(i===cursor){current=b;b.setAttribute('aria-current','step')}
+ })
+ btn(row,'Nächstes Wort',()=>showWord(cursor+1),'back','next').disabled=cursor===trail.length-1
+ requestAnimationFrame(()=>{if(current)strip.scrollLeft=current.offsetLeft-(strip.clientWidth-current.offsetWidth)/2})
+}
+function resumeChain(a,i){
+ trail=a.slice();cursor=i;rememberTrail();go('find',trail[i],true)
+}
+function chainList(p,draw,note){
+ let all=savedChains()
+ if(!all.length)el('p',p,'Noch keine Wortketten gespeichert.')
+ for(let [id,,,a] of all){
+ let card=el('section',p,'','chainCard'),line=el('div',card,'','row')
+ el('small',line,a.length+' '+(a.length===1?'Wort':'Wörter'),'grow')
+ btn(line,'Fortsetzen',()=>resumeChain(a,a.length-1))
+ btn(line,'Kette löschen',async()=>{
+ if(busy||!confirm('Diese gespeicherte Kette löschen?'))return
+ try{await sync(m=>m.set(lower(id),[id,false,Date.now()]));draw();note.textContent='Kette gelöscht.'}
+ catch{note.textContent='Löschen nicht bestätigt.'}
+ },'close')
+ let body=el('div',card,'','row')
+ a.forEach((q,i)=>{if(i)el('span',body,'›');btn(body,q,()=>resumeChain(a,i))})
+ }
+}
+
+const appVersion='1.0.2'
+document.getElementById('release').textContent='Leseblatt · Version '+appVersion+' · Wortketten'
 render()
 </script></body></html>
