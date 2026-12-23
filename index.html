@@ -36,8 +36,6 @@ progress{accent-color:var(--accent)}
 blockquote{margin:1em 0;padding:12px 16px;border-left:2px solid var(--accent);font-size:23px;background:#20262a}
 article{line-height:1.72}section{overflow-wrap:anywhere}
 @media(max-width:430px){form input,form.home input{font-size:16px}form{gap:0;padding:5px 2px}form button,form button:last-child{padding:9px 6px}header{gap:0}header button{padding:9px}}
-body{position:relative;min-height:100vh;min-height:100dvh}
-#release{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:12px/1.5 system-ui;letter-spacing:.04em;color:var(--soft);border:0;margin:0;padding:0;pointer-events:none}
 .trailHost{position:sticky;top:57px;z-index:1;background:var(--paper)}
 .trail{background:var(--paper);border-bottom:1px solid #414a4b;margin:0 0 14px;padding:2px 0 6px}
 header:has(+.trailHost){margin-bottom:0}
@@ -56,6 +54,8 @@ dialog .trail{position:sticky;top:-17px;z-index:2}
 .chainCard .row:last-child button{overflow-wrap:anywhere;max-width:100%}
 .tabs button[aria-pressed=true]{color:var(--paper);background:var(--accent)}
 @media(max-width:430px){.trailHost{top:55px}.trailTop small{font-size:11px}}
+body{position:relative;min-height:100vh;min-height:100dvh}
+#release{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font:12px/1.5 system-ui;letter-spacing:.04em;color:var(--soft);border:0;margin:0;padding:0;pointer-events:none}
 dialog.withChain[open]{display:flex;flex-direction:column;max-height:88vh;max-height:88dvh;overflow:hidden;padding:12px}
 dialog.withChain>.row{padding:0;max-height:22vh;overflow:auto;flex:none}
 dialog.withChain>.trail{position:relative;top:auto;display:block;flex:none;background:#222e30;border:1px solid #51605c;border-radius:8px;padding:3px 6px 6px;margin:8px 0}
@@ -65,8 +65,9 @@ dialog.withChain>.trail .buildTag{display:block;font-size:10px;line-height:1.2;p
 dialog.withChain>section{min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 5px}
 dialog.withChain .strip{min-width:0}
 @media(max-height:480px){dialog.withChain[open]{max-height:96dvh;padding:4px}dialog.withChain>.trail{margin:2px;padding:0 4px}dialog.withChain>.trail .buildTag{display:none}}
+dialog .row h2.grow,section .row h2.grow{white-space:normal;overflow-wrap:anywhere;flex:1 1 100%;margin:6px 0}section .row h2.grow{color:var(--accent)}
 </style>
-<body><main></main><footer id="release">Leseblatt · Version 1.0.1</footer><dialog></dialog>
+<body><main></main><footer id="release">Leseblatt</footer><dialog></dialog>
 <script>
 "use strict";
 var NostrTools = (() => {
@@ -6686,7 +6687,7 @@ let ack=await all(event);stamp=event.created_at;entries=next;return ack.length}
 }finally{busy=false}}
 function saveBtn(r,q){
 let b=action(r,'Merken',async function save(){
-if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);results(el('section',box),q);save()})
+if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);trailBar(box);results(el('section',box),q);save()})
 b.disabled=true;b.textContent='Speichern …'
 try{await sync(m=>m.set(lower(q),[q,true,Date.now()]));b.textContent='✓ Gespeichert'}
 catch{b.textContent='Nicht bestätigt · Erneut versuchen';b.disabled=false}})
@@ -6719,11 +6720,13 @@ if(!confirm(lines.length+' Wörter und '+sets.length+' Ketten hinzufügen?'))ret
 note.textContent='Speichern …';await sync(m=>{lines.forEach(q=>m.set(lower(q),[q,true,Date.now()]));for(let a of sets){let id=chainId(a);m.set(lower(id),[id,true,Date.now(),a])}});draw();note.textContent='Online gespeichert.'}catch{note.textContent='Einlesen fehlgeschlagen.'}}
 el('p',p,'Kostenlose Server können Daten löschen. „Sichern“ lädt Wörter und Ketten als unverschlüsselte Datei herunter.','muted')
 try{await sync();note.textContent='Online abgerufen';draw()}catch{note.textContent='Abruf fehlgeschlagen. Bitte erneut versuchen.';if(entries.size)draw()}}
-const memo=new Map(),cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
+const memo=new Map(), cap=s=>s.charAt(0).toUpperCase()+s.slice(1)
 const tokens=s=>s.match(/[\p{L}\p{M}]+/gu)||[]
 const clean=e=>e.textContent.replace(/\s+/g,' ').trim()
-const verbs=new Map(),forms=new Map()
-function register(v,s){let a=s.split(' ');verbs.set(v,a);for(let f of [v,...a])if(!forms.has(f))forms.set(f,v)}
+const verbs=new Map(), forms=new Map()
+function register(v,s){
+ let a=s.split(' ');verbs.set(v,a);for(let f of [v,...a])if(!forms.has(f))forms.set(f,v)
+}
 for(let line of [
 'lernen lerne lernst lernt lernen lernt lernen','schlafen schlafe schläfst schläft schlafen schlaft schlafen',
 'bereiten bereite bereitest bereitet bereiten bereitet bereiten','schneiden schneide schneidest schneidet schneiden schneidet schneiden',
@@ -6751,13 +6754,25 @@ function dictionary(q){
  let data=await (await fetch(url,{signal:AbortSignal.timeout(8500)})).json()
  if(!data.parse){if(data.error?.code==='missingtitle')return null;throw Error()}
  let root=document.createElement('template');root.innerHTML=data.parse.text['*']
- let on=false,found=false,defs=[],origin=[],lemma='',verb=false,rows=[]
+ let on=false,found=false,defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
  for(let node of root.content.querySelectorAll('h2,h3,p,li,tr')){
  let t=clean(node)
  if(node.matches('h2')){on=t.includes('(Deutsch)');found||=on;continue}
  if(!on)continue
+ if(node.matches('h3')&&/^Adjektiv\b/.test(t))adj=true
+ if(node.matches('li')&&/^(Nominativ|Genitiv|Dativ|Akkusativ)\b/.test(t)){
+ let info=t.match(/^(Nominativ|Genitiv|Dativ|Akkusativ)(?: (?:Singular|Plural))?(?: (?:Neutrum|Maskulinum|Femininum))?/)
+ if(info)cases.add(info[0])
+ let link=node.querySelector('b a[title]')
+ if(link&&/des (?:Adjektivs|Substantivs|Nomens|Pronomens|Artikels)\b/.test(t))bases.add(link.title)
+ }
+ if(node.matches('tr')&&t.includes('ist eine flektierte Form von')&&!t.includes('gesamte Konjugation')){
+ let match=t.match(/ist eine flektierte Form von\s+([\p{L}\p{M}-]+)/u)
+ if(match&&match[1]!==q)bases.add(match[1])
+ }
  if(node.matches('h3')&&/^Verb\b/.test(t))verb=true
- if(node.matches('li')&&/des Verbs?\s/.test(t)){let a=node.querySelector('b a');if(a)lemma=clean(a)}
+ if(node.matches('li')&&/des Verbs?\s/.test(t)){
+ let a=node.querySelector('b a');if(a)lemma=clean(a)}
  if(node.matches('tr')){
  let a=node.querySelector('a[title^="Flexion:"]');if(a&&t.includes('Konjugation'))lemma=a.title.slice(8)
  let c=Array.from(node.cells,clean)
@@ -6780,7 +6795,7 @@ function dictionary(q){
  let pl=base.replace(/en$|n$/,'')
  register(q,[...a,base,pl+(/[td]$/.test(pl)?'et':'t'),base].join(' '))
  }}
- return {q,defs:[...new Set(defs)],origin,lemma:verb?'':lemma,verb}
+ return {q,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
  })().catch(()=>{memo.delete(q);return null})
  memo.set(q,task);return task
 }
@@ -6795,7 +6810,15 @@ async function analyse(raw){
  let alt=q===key?cap(q):key
  let other=await dictionary(alt)
  if(other){q=alt;d=other}}
+ let decl=null
  if(d?.lemma&&d.lemma!==q){q=d.lemma;d=await dictionary(q)}
+ else if(d?.bases.length&&!d.verb&&(!d.defs.length||d.cases.length)){
+ decl=d;q=d.bases[0];d=await dictionary(q)
+ }else if(!d&&!v&&/^[a-zäöüß]{4,}(?:en|em|es|er|e)$/u.test(key)){
+ let stem=key.replace(/(?:en|em|es|er|e)$/,'')
+ let candidate=await dictionary(stem)
+ if(candidate?.adj&&candidate.defs.length){q=stem;d=candidate;decl={guess:true,cases:[],bases:[stem]}}
+ }
  let parts=partsFor(q);if(q==='bereiten')return {q,d,parts:[]}
  if(!parts.length&&d){
  if(d.verb&&d.origin.length===0&&q.startsWith('fort')&&q.length>7)parts=['fort-',q.slice(4)]
@@ -6810,7 +6833,7 @@ async function analyse(raw){
  let m=q.match(/^(.{3,})(schaft|heit|keit|ung|lichkeit|tum|nis)$/)
  if(m&&links.some(x=>lower(x)===lower(m[1])))parts=[m[1],'-'+m[2]]}
  }
- return {q,d,parts}
+ return {q,d,parts,decl}
 }
 function source(p,q){
  let a=el('a',p,'Wiktionary · '+q);a.href='https://de.wiktionary.org/wiki/'+encodeURIComponent(q);a.target='_blank';a.rel='noopener'
@@ -6823,16 +6846,26 @@ function definitions(p,q,d){
 }
 async function results(p,raw){
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
- let {q,d,parts}=await analyse(raw)
+ let {q,d,parts,decl}=await analyse(raw)
  if(!p.isConnected)return
  status.remove()
- if(q!==raw)el('small',p,lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)?'Infinitiv':'Grundform')
+ if(q!==raw)el('small',p,decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)?'Infinitiv':'Grundform')
  let head=el('div',p,'','row')
  if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
  action(head,'Üben',()=>go('practice',q))
+ if(decl){
+ if(decl.defs?.length){let own=el("details",p);el("summary",own,"Eigener Eintrag: "+decl.q);definitions(own,decl.q,decl)}
+ if(decl.cases.length){
+ let info=el('details',p)
+ el('summary',info,'Grammatische Formen von „'+raw+'“')
+ for(let text of decl.cases)el('div',info,text,'muted')
+ source(info,decl.q)
+ }
+ for(let x of decl.bases.slice(1))action(p,'Weitere Grundform: '+x,()=>openWord(x))
+ }
  if(parts.length){
  let line=el('div',p,'','row pieces')
- parts.forEach((part,i)=>{if(i)el('span',line,'+');action(line,part,()=>go('find',part))})
+ parts.forEach((part,i)=>{if(i)el('span',line,'+');action(line,part,()=>openWord(part))})
  for(let part of parts){
  let sub=el('details',p);el('summary',sub,'Bedeutung von „'+part+'“')
  sub.ontoggle=async()=>{if(!sub.open||sub.dataset.loaded)return;sub.dataset.loaded='1';definitions(sub,part,await dictionary(part))}}
@@ -6844,6 +6877,7 @@ async function results(p,raw){
  await articles(el('section',p),q)
 }
 const persons={ich:0,du:1,er:2,sie:2,es:2,man:2,wir:3,ihr:4}
+
 function ruleCheck(target,input){
  const text=input.trim(),original=tokens(text),a=original.map(lower),v=lower(target)
  let table=verbs.get(v),prefix=partsFor(v)[0]?.endsWith('-')&&!/^(be|ent|er|ver|zer|miss|emp|ge)-$/.test(partsFor(v)[0])?partsFor(v)[0].slice(0,-1):''
@@ -6955,6 +6989,7 @@ function practice(q){
  let group=el('div',stage);compare(group,r,s)
  }
 }
+
 let trail=history.state?.trail||[],cursor=history.state?.cursor??-1
 function rememberTrail(){
  history.replaceState({...history.state,trail,cursor},'')
@@ -7012,7 +7047,7 @@ function trailBar(parent){
  if(i===cursor){current=b;b.setAttribute('aria-current','step')}
  })
  btn(row,'Nächstes Wort',()=>showWord(cursor+1),'back','next').disabled=cursor===trail.length-1
- requestAnimationFrame(()=>{if(current)strip.scrollLeft=current.offsetLeft-(strip.clientWidth-current.offsetWidth)/2})
+ requestAnimationFrame(()=>{strip.scrollLeft=current.offsetLeft-(strip.clientWidth-current.offsetWidth)/2})
 }
 function resumeChain(a,i){
  trail=a.slice();cursor=i;rememberTrail();go('find',trail[i],true)
@@ -7034,7 +7069,7 @@ function chainList(p,draw,note){
  }
 }
 
-const appVersion='1.0.2'
-document.getElementById('release').textContent='Leseblatt · Version '+appVersion+' · Wortketten'
+const appVersion='1.1.0'
+document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
