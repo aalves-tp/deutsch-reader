@@ -69,6 +69,11 @@ dialog .row h2.grow,section .row h2.grow{white-space:normal;overflow-wrap:anywhe
 dialog>.row:first-child>button[title="Startseite"],header button[title="Startseite"]{color:var(--accent)}
 dialog.withChain>.row:first-child{max-height:30dvh}
 dialog.withChain>.row:first-child h2.grow{flex:1 1 100%;margin:0;font-size:1.35em}
+button.stored:disabled{opacity:1;color:#cee6b3;background:#26352c;border-color:#52684d}
+.relations{border-top:1px solid #3e4946;margin:10px 0;padding:4px 0}
+.relations summary{font:600 16px system-ui;padding:10px 0}
+.relations details summary,.relationLine{font:14px/1.8 system-ui;color:var(--soft)}
+.relationLine button{display:inline;padding:4px 3px;margin:0;border:0;min-height:0;font:18px/1.5 Georgia,serif;color:var(--accent);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#627557;overflow-wrap:anywhere}
 </style>
 <body><main></main><footer id="release">Leseblatt</footer><dialog></dialog>
 <script>
@@ -6656,7 +6661,7 @@ action(r,'Neu erstellen',()=>{i.value=hex(N.generateSecretKey());i.select()})
 action(r,'Kopieren',async()=>{try{await navigator.clipboard.writeText(i.value);note.textContent='Schlüssel kopiert.'}catch{i.select();note.textContent='Bitte den Schlüssel markieren und kopieren.'}})
 let note=el('p',box,'','muted')
 action(box,'Schlüssel gesichert · Verbinden',()=>{let k=i.value.trim();try{if(!/^[a-f0-9]{64}$/i.test(k))throw Error();N.getPublicKey(bytes(k))}catch{note.textContent='Ungültiger Schlüssel.';return}
-secret=k;entries.clear();stamp=0;try{localStorage.setItem(keyName,k)}catch{}box.close();after()}).classList.add('dark')}
+secret=k;entries.clear();stamp=0;lastRead=0;unavailable=false;try{localStorage.setItem(keyName,k)}catch{}box.close();after()}).classList.add('dark')}
 const bytes=k=>Uint8Array.from(k.match(/../g),x=>parseInt(x,16))
 function relay(host,pub,event){
 return new Promise((resolve,reject)=>{
@@ -6672,7 +6677,19 @@ if(kind==='EVENT'&&x.pubkey===pub&&x.kind===30078&&x.tags.some(t=>t[0]==='d'&&t[
 if(kind==='EOSE')end(true)
 if(kind==='CLOSED')end(false)
 }catch{end(false)}}})}
-async function sync(change){
+let pendingSync=null,lastRead=0,unavailable=false
+function sync(change){
+ if(pendingSync){
+  if(!change)return pendingSync
+  const owner=secret
+  return pendingSync.catch(()=>{}).then(()=>{if(secret!==owner)throw Error();return sync(change)})
+ }
+ unavailable=false
+ pendingSync=transfer(change).then(v=>{lastRead=Date.now();return v},e=>{unavailable=true;throw e}).finally(()=>{pendingSync=null;paintSaved()})
+ paintSaved()
+ return pendingSync
+}
+async function transfer(change){
 if(busy)throw Error()
 busy=true
 try{
@@ -6688,12 +6705,33 @@ change(next)
 let event=N.finalizeEvent({kind:30078,tags:[['d','leseblatt']],created_at:Math.max(stamp+1,Math.floor(Date.now()/1000)),content:cipher.encrypt(JSON.stringify([...next.values()]),key)},sk)
 let ack=await all(event);stamp=event.created_at;entries=next;return ack.length}
 }finally{busy=false}}
+function paintSaved(){
+ for(const b of document.querySelectorAll('button[data-word]')){
+  const saved=!!entries.get(b.dataset.word)?.[1]
+  b.classList.toggle('stored',saved)
+  b.disabled=saved||!!pendingSync
+  b.textContent=saved?'✓ Gespeichert':b.dataset.writing?'Speichern …':pendingSync?'Prüfen …':unavailable?'Erneut prüfen':'Merken'
+  b.title=saved?'Bereits in der Sammlung':unavailable?'Sammlung nicht erreichbar. Erneut prüfen.':b.textContent
+ }
+}
+function checkCollection(){
+ if(secret&&!pendingSync&&Date.now()-lastRead>60000)sync().catch(()=>{})
+ paintSaved()
+}
+window.addEventListener('online',()=>{lastRead=0;checkCollection()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.querySelector('[data-word]'))checkCollection()})
 function saveBtn(r,q){
-let b=action(r,'Merken',async function save(){
-if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);trailBar(box);results(el('section',box),q);save()})
-b.disabled=true;b.textContent='Speichern …'
-try{await sync(m=>m.set(lower(q),[q,true,Date.now()]));b.textContent='✓ Gespeichert'}
-catch{b.textContent='Nicht bestätigt · Erneut versuchen';b.disabled=false}})
+ const key=lower(q)
+ let b=action(r,'Merken',async function save(){
+ if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);trailBar(box);results(el('section',box),q);save()})
+ if(unavailable){try{await sync()}catch{}return}
+ if(entries.get(key)?.[1])return
+ b.dataset.writing='1'
+ try{await sync(m=>{if(!m.get(key)?.[1])m.set(key,[q,true,Date.now()])})}
+ catch{}finally{delete b.dataset.writing;paintSaved()}
+ })
+ b.dataset.word=key
+ checkCollection()
 }
 async function list(){
 let p=el('section',main);el('h1',p,'Sammlung')
@@ -6712,7 +6750,7 @@ function draw(){tabsUpdate();area.replaceChildren();if(chains)return chainList(a
 if(!items.length)el('p',area,'Noch keine Wörter vorhanden.')
 for(let q of items){let row=el('div',area,'','row');btn(row,q,()=>go('find',q),null,'item grow');btn(row,'Üben',()=>go('practice',q),'pen');btn(row,'Entfernen',async()=>{if(busy||!confirm('„'+q+'“ entfernen?'))return;note.textContent='Speichern …';try{await sync(m=>m.set(lower(q),[q,false,Date.now()]));draw();note.textContent='Online gespeichert.'}catch{note.textContent='Entfernen nicht bestätigt.'}},'close')}}
 action(r,'Aktualisieren',()=>{if(!busy)render()})
-action(r,'Schlüssel',()=>{popup('Geheimer Schlüssel');el('p',box,'Vertraulich aufbewahren. Nur der Schlüssel bleibt auf diesem Gerät gespeichert.');let i=el('input',box);i.value=secret;i.readOnly=true;i.onclick=()=>i.select();action(box,'Gerät trennen',()=>{if(busy||!confirm('Schlüssel gesichert? Ohne ihn ist kein erneuter Zugriff möglich.'))return;try{localStorage.removeItem(keyName)}catch{}secret=null;entries.clear();stamp=0;render()})})
+action(r,'Schlüssel',()=>{popup('Geheimer Schlüssel');el('p',box,'Vertraulich aufbewahren. Nur der Schlüssel bleibt auf diesem Gerät gespeichert.');let i=el('input',box);i.value=secret;i.readOnly=true;i.onclick=()=>i.select();action(box,'Gerät trennen',()=>{if(busy||!confirm('Schlüssel gesichert? Ohne ihn ist kein erneuter Zugriff möglich.'))return;try{localStorage.removeItem(keyName)}catch{}secret=null;entries.clear();stamp=0;lastRead=0;unavailable=false;render()})})
 action(r,'Sichern',()=>{let saved=savedChains().map(x=>x[3]);if(!active().length&&!saved.length)return alert('Die Sammlung ist leer.');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({woerter:active(),ketten:saved},null,2)],{type:'text/plain'}));a.download='Leseblatt-Sammlung.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)})
 let file=el('input',p);file.type='file';file.hidden=true;file.accept='.txt,.json'
 action(r,'Einlesen',()=>file.click())
@@ -6757,7 +6795,7 @@ function dictionary(q){
  let data=await (await fetch(url,{signal:AbortSignal.timeout(8500)})).json()
  if(!data.parse){if(data.error?.code==='missingtitle')return null;throw Error()}
  let root=document.createElement('template');root.innerHTML=data.parse.text['*']
- let on=false,found=false,defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
+ let on=false,found=false,synonyms=[],related=[],defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
  for(let node of root.content.querySelectorAll('h2,h3,p,li,tr')){
  let t=clean(node)
  if(node.matches('h2')){on=t.includes('(Deutsch)');found||=on;continue}
@@ -6782,6 +6820,23 @@ function dictionary(q){
  if(c[0]==='Präsens'&&c.includes('ich'))rows=[c.at(-1)]
  else if(rows.length===1&&c[0]==='du'||rows.length===2&&c[0]?.startsWith('er,'))rows.push(c.at(-1))
  }
+ if(node.matches('p')&&/^(Synonyme|Sinnverwandte Wörter):/.test(t)){
+ let group=t.startsWith('Synonyme')?synonyms:related
+ for(let n=node.nextElementSibling;n&&n.matches('dl,ul,ol');n=n.nextElementSibling){
+ for(let dd of n.querySelectorAll(':scope > dd,:scope > li')){
+ let copy=dd.cloneNode(true)
+ copy.querySelectorAll('sup,.reference,.mw-editsection,style,script').forEach(x=>x.remove())
+ let parts=[]
+ function collect(x){
+ if(x.nodeType===3){parts.push([x.textContent]);return}
+ if(x.matches('a')&&!x.closest('i')&&x.getAttribute('href')?.includes('/wiki/')&&!x.title.includes(':')&&clean(x)&&clean(x)!==q){
+ parts.push([clean(x),clean(x)]);return}
+ for(let c of x.childNodes)if(c.nodeType===3||c.nodeType===1)collect(c)
+ }
+ collect(copy)
+ if(parts.some(a=>a[1]))group.push(parts)
+ }}
+ }
  if(node.matches('p')&&/^(Bedeutungen|Herkunft):/.test(t)){
  for(let n=node.nextElementSibling;n&&n.matches('dl,ul,ol');n=n.nextElementSibling){
  if(t.startsWith('Herkunft'))origin.push(...Array.from(n.querySelectorAll('a'),clean))
@@ -6798,7 +6853,7 @@ function dictionary(q){
  let pl=base.replace(/en$|n$/,'')
  register(q,[...a,base,pl+(/[td]$/.test(pl)?'et':'t'),base].join(' '))
  }}
- return {q,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
+ return {q,synonyms,related,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
  })().catch(()=>{memo.delete(q);return null})
  memo.set(q,task);return task
 }
@@ -6815,7 +6870,7 @@ async function analyse(raw){
  if(other){q=alt;d=other}}
  let decl=null
  if(d?.lemma&&d.lemma!==q){q=d.lemma;d=await dictionary(q)}
- else if(d?.bases.length&&!d.verb&&(!d.defs.length||d.cases.length)){
+ else if(d?.bases.length&&!d.verb&&(!d.defs.length||(d.cases.length&&d.defs.every(x=>/Gemeinde|Ortschaft|Ortsteil|Stadt in/.test(x))))){
  decl=d;q=d.bases[0];d=await dictionary(q)
  }else if(!d&&!v&&/^[a-zäöüß]{4,}(?:en|em|es|er|e)$/u.test(key)){
  let stem=key.replace(/(?:en|em|es|er|e)$/,'')
@@ -6841,11 +6896,30 @@ async function analyse(raw){
 function source(p,q){
  let a=el('a',p,'Wiktionary · '+q);a.href='https://de.wiktionary.org/wiki/'+encodeURIComponent(q);a.target='_blank';a.rel='noopener'
 }
+function relations(p,d){
+ for(const [title,rows] of [['Synonyme',d?.synonyms],['Sinnverwandte Wörter',d?.related]]){
+ if(!rows?.length)continue
+ let section=el('details',p,'','relations')
+ section.open=title==='Synonyme'||!d.synonyms.length
+ el('summary',section,title)
+ let more,shown=0
+ for(const row of rows){
+ let line
+ for(const [text,word] of row){
+ if(word&&shown===6&&!more){more=el('details',section);el('summary',more,'Weitere anzeigen');line=null}
+ if(!line)line=el('div',more||section,'','relationLine')
+ if(word){btn(line,text,()=>openWord(word));shown++}
+ else line.append(text)
+ }
+ }
+ }
+}
 function definitions(p,q,d){
  let title=el('div',p,'','muted');source(title,q)
- if(!d?.defs.length){el('p',p,'Keine deutsche Erklärung abrufbar.','muted');return}
+ if(!d?.defs.length){el('p',p,'Keine deutsche Erklärung abrufbar.','muted');relations(p,d);return}
  let more
  d.defs.forEach((x,i)=>{if(i===3){more=el('details',p);el('summary',more,'Weitere Bedeutungen')}words(el('p',more||p,'','sense'),x)})
+ relations(p,d)
 }
 async function results(p,raw){
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
@@ -6856,6 +6930,7 @@ async function results(p,raw){
  let head=el('div',p,'','row')
  if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
  action(head,'Üben',()=>go('practice',q))
+ if(!decl&&d?.bases?.length&&d.defs.length&&!d.verb){for(let x of d.bases)action(p,'Auch eine Form von „'+x+'“',()=>openWord(x))}
  if(decl){
  if(decl.defs?.length){let own=el("details",p);el("summary",own,"Eigener Eintrag: "+decl.q);definitions(own,decl.q,decl)}
  if(decl.cases.length){
@@ -7073,7 +7148,7 @@ function chainList(p,draw,note){
  }
 }
 
-const appVersion='1.2.0'
+const appVersion='1.3.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
