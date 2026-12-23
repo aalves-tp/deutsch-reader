@@ -66,6 +66,9 @@ dialog.withChain>section{min-height:0;overflow:auto;overscroll-behavior:contain;
 dialog.withChain .strip{min-width:0}
 @media(max-height:480px){dialog.withChain[open]{max-height:96dvh;padding:4px}dialog.withChain>.trail{margin:2px;padding:0 4px}dialog.withChain>.trail .buildTag{display:none}}
 dialog .row h2.grow,section .row h2.grow{white-space:normal;overflow-wrap:anywhere;flex:1 1 100%;margin:6px 0}section .row h2.grow{color:var(--accent)}
+dialog>.row:first-child>button[title="Startseite"],header button[title="Startseite"]{color:var(--accent)}
+dialog.withChain>.row:first-child{max-height:30dvh}
+dialog.withChain>.row:first-child h2.grow{flex:1 1 100%;margin:0;font-size:1.35em}
 </style>
 <body><main></main><footer id="release">Leseblatt</footer><dialog></dialog>
 <script>
@@ -6584,11 +6587,11 @@ var NostrTools = (() => {
 </script><script>
 'use strict'
 const main=document.querySelector('main'),box=document.querySelector('dialog'),N=NostrTools
-const icons={pen:'M4 16 16 4 20 8 8 20 3 21zM14 6l4 4M13 21h8',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',book:'M5 3h14v18l-7-5-7 5z',back:'M21 12H3m8-8-8 8 8 8',close:'M5 5l14 14M19 5 5 19'}
+const icons={home:'M2 11 12 2 22 11 M5 9v12h5v-7h4v7h5V9',pen:'M4 16 16 4 20 8 8 20 3 21zM14 6l4 4M13 21h8',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',book:'M5 3h14v18l-7-5-7 5z',back:'M21 12H3m8-8-8 8 8 8',close:'M5 5l14 14M19 5 5 19'}
 function el(tag,parent,str='',cls=''){let x=document.createElement(tag);x.className=cls;x.textContent=str;parent.append(x);return x}
 function btn(p,label,fn,icon,cls=''){let b=el('button',p,icon?'':label,cls);b.type='button';b.title=label;b.setAttribute('aria-label',label);if(icon)b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons[icon]+'"/></svg>';b.onclick=fn;return b}
 function action(p,s,f){return btn(p,s,f,null,'action')}
-function popup(title){box.classList.remove("withChain");box.replaceChildren();const r=el('div',box,'','row');el('h2',r,title,'grow');btn(r,'Schließen',()=>box.close(),'close');if(!box.open)box.showModal();box.scrollTop=0;return r}
+function popup(title){box.classList.remove("withChain");box.replaceChildren();const r=el('div',box,'','row');el('h2',r,title,'grow');btn(r,'Startseite',()=>go(),'home');btn(r,'Schließen',()=>box.close(),'close');if(!box.open)box.showModal();box.scrollTop=0;return r}
 const lower=s=>s.toLocaleLowerCase('de')
 let size=21,positions={},page=0
 history.scrollRestoration='manual'
@@ -6602,7 +6605,7 @@ box.close();box.replaceChildren();main.replaceChildren();window.onscroll=null;sc
 let {type,q}=history.state||{};if(!trail.length&&type==='find'){trail=[q];cursor=0}
 if(!type)return searchbar()
 let h=el('header',main);btn(h,'Zurück',()=>history.back(),'back');el('span',h,type==='read'?q:type==='practice'?'Üben':type==='list'?'Wortliste':'Suchergebnisse')
-btn(h,'Startseite',()=>go(),'search')
+btn(h,'Startseite',()=>go(),'home')
 if(type==='read'||type==='find'){let host=el('div',main,'','trailHost');trailBar(host)}
 if(type==='read'){btn(h,'Schriftgröße',()=>{size=size>=29?17:size+2;document.body.style.setProperty('--size',size+'px')}).textContent='Aa';btn(h,'Wortliste',()=>go('list'),'book');await read(q,h)}
 if(type==='find'){searchbar(q);let r=el('div',main,'','row');el('h1',r,q,'grow');saveBtn(r,q);await results(el('section',main),q)}
@@ -6991,11 +6994,12 @@ function practice(q){
 }
 
 let trail=history.state?.trail||[],cursor=history.state?.cursor??-1
+trail=trail.slice(0,cursor+1)
 function rememberTrail(){
  history.replaceState({...history.state,trail,cursor},'')
 }
 function insertWord(q){
- if(trail[cursor]!==q){trail.splice(++cursor,0,q)}
+ trail=trail.slice(0,cursor+1);if(trail[cursor]!==q){trail.push(q);cursor=trail.length-1}
  rememberTrail()
 }
 function openWord(q){
@@ -7004,7 +7008,7 @@ function openWord(q){
 }
 function showWord(i){
  if(!trail[i])return
- cursor=i;rememberTrail()
+ trail=trail.slice(0,i+1);cursor=i;rememberTrail()
  const q=trail[i],row=popup(q)
  saveBtn(row,q)
  trailBar(box)
@@ -7025,7 +7029,7 @@ function trailBar(parent){
  const bar=el('nav',parent,'','trail');if(parent===box)box.classList.add('withChain')
  bar.setAttribute('aria-label','Wortkette')
  const top=el('div',bar,'','trailTop')
- el('small',top,'Wortkette · '+(cursor+1)+' / '+trail.length)
+ el('small',top,'Wortkette · '+trail.length)
  btn(top,'Neu',()=>{if(trail.length>1&&!confirm('Neue Kette mit „'+trail[cursor]+'“ beginnen? Ungespeicherte Schritte gehen verloren.'))return;trail=[trail[cursor]];showWord(0)})
  const save=btn(top,'Kette speichern',async function store(){
  if(!secret)return connect(()=>{showWord(cursor);box.querySelector('.trailSave').click()})
@@ -7043,14 +7047,14 @@ function trailBar(parent){
  let current
  trail.forEach((q,i)=>{
  if(i)el('span',strip,'›')
- let b=btn(strip,q,()=>showWord(i))
+ let b=btn(strip,q,()=>showWord(i));if(i<cursor)b.title='Bis „'+q+'“ kürzen'
  if(i===cursor){current=b;b.setAttribute('aria-current','step')}
  })
- btn(row,'Nächstes Wort',()=>showWord(cursor+1),'back','next').disabled=cursor===trail.length-1
+
  requestAnimationFrame(()=>{strip.scrollLeft=current.offsetLeft-(strip.clientWidth-current.offsetWidth)/2})
 }
 function resumeChain(a,i){
- trail=a.slice();cursor=i;rememberTrail();go('find',trail[i],true)
+ trail=a.slice(0,i+1);cursor=i;rememberTrail();go('find',trail[i],true)
 }
 function chainList(p,draw,note){
  let all=savedChains()
@@ -7069,7 +7073,7 @@ function chainList(p,draw,note){
  }
 }
 
-const appVersion='1.1.0'
+const appVersion='1.2.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
