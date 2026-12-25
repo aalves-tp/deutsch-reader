@@ -6892,6 +6892,9 @@ function illustrate(p,pics,q){
  }
 }
 
+const wissenFinite=new Set('weiß weisst weißt wissen wisst wußte wußtest wußten wußtet wüßte wüßtest wüßten wüßtet wisse wissest wisset'.split(' '))
+for(const stem of ['wusst','wüsst'])for(const ending of ['e','est','en','et'])wissenFinite.add(stem+ending)
+for(const f of [...wissenFinite,'gewusst','gewußt','wissend'])forms.set(f,'wissen')
 function dictionary(q){
  if(memo.has(q))return memo.get(q)
  let task=(async()=>{
@@ -7158,6 +7161,8 @@ function judge(s,items,weights){
   }
   else if(/^(der|die|das|den|dem|des|ein|eine|einen|einer|einem|eines|diese[rmns]?|jene[srmn]?|solche[nrms]?)$/.test(t))r=0
   else if(/^(dass|oder|aber|und|zu|als|auch|nur|nicht|vor|in|von|aus|noch|so|wie|weil|ob|wenn|für|an|im|am|um|auf|mit|nach|bei|durch|sowie|ohne|schon|dann|jetzt)$/.test(t))r=0
+  else if(wissenFinite.has(t)&&t!=='wissen'&&t!=='weiß')r=2
+  else if(i===0&&s.trim().endsWith('?')&&n==='du'&&/(?:st|ßt)$/.test(t)&&!knownAdverb(t)&&!['erst','sonst','selbst','fast','meist'].includes(t))r=2
   else if(aux.has(t)&&!(i===0&&upper(raw)&&n==='der'))r=finite&&infinitives.has(t)&&!['und','oder'].includes(p)?3:2
   else if(known||forms.has(t)){
    if(!finite&&((i===0&&s.trim().endsWith('?'))||/^(wann|was|wie|wo|wohin|woher|weshalb|warum|wer|wen|wem|wieso)$/.test(p))&&(!infinitives.has(t)||n==='sie'||n==='wir'||upper(w(i+1))))r=2
@@ -7182,6 +7187,7 @@ function judge(s,items,weights){
   let raw=w(j),a=lower(raw),prev=lower(w(j-1)),next=lower(w(j+1))
   if(!upper(raw))continue
   let initial=j===0||/[.!?:„“»«"]/.test(s.slice(items[j-1].index+w(j-1).length,items[j].index))
+  if(initial&&wissenFinite.has(a)&&/^(ich|du|er|sie|es|wir|ihr|man)$/.test(next)){result[j]=2;continue}
   if(personal.has(a))continue
   if(!initial){
    if(['Ihr','Ihre','Ihren','Ihrem','Ihrer','Ihres','Dein','Deine','Deinem','Deinen','Euer','Eure'].includes(raw)&&upper(w(j+1))){result[j]=0;continue}
@@ -7255,8 +7261,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==24)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=24;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==241)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=241;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7545,7 +7551,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.4.0'
+const appVersion='2.4.1'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
