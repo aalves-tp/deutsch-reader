@@ -103,6 +103,8 @@ button.stored:disabled{opacity:1;color:#cee6b3;background:#26352c;border-color:#
 .choice small{display:block;margin-top:6px}
 .choice[aria-pressed=true]{border-color:var(--accent)}
 .choice[aria-pressed=true]::before{content:'✓';float:right;color:var(--accent)}
+.modeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--soft);font:14px system-ui;margin:6px 0 12px;flex-wrap:wrap}
+.modeRow select{max-width:100%;font:16px system-ui;border:1px solid #54605f;padding:9px 6px;border-radius:6px;background:#1c2225;color:var(--ink)}
 </style>
 <body><main></main><footer id="release">Leseblatt</footer><dialog></dialog>
 <script>
@@ -7116,6 +7118,7 @@ function sentences(text){
  }
  return output
 }
+register('passen','passe passt passt passen passt passen')
 const personal=new Set('ich du er sie es wir euch uns mich dich mir dir ihm ihnen ihn sich man'.split(' '))
 const aux=new Set('bin bist ist sind seid war warst wart waren wäre wären wärst wärt habe hast hat haben habt hatte hatten hattest hattet hätte hätte hätten hättest hättet werde wirst wird werden werdet wurde wurden würde würden würdest würdet muss musst müsst musste müssten müsste darf darfst dürfen dürft durfte kann kannst könnt konnte könnte könnten soll sollst sollen sollt sollte sollten mag magst möchte möchtest möchten will willst wollte wollen wollt'.split(' '))
 function judge(s,items,weights){
@@ -7158,6 +7161,9 @@ function judge(s,items,weights){
    else if(!finite&&['ich','du','er','sie','es','wir','ihr','man'].includes(p)&&r!==3)r=2
    else if(!weights)r=finite?3:2
   }
+  if(!finite&&(known||forms.has(t))&&r===0&&!upper(raw)&&/t$/.test(t)&&!infinitives.has(t)&&
+    (i===words.length-1||/^[,;.!?]/.test(s.slice(items[i].index+raw.length)))&&
+    /(?:^|[;,]\s*)(?:dass|ob|weil|falls|wenn|obwohl|damit|nachdem|bevor|sobald)\s/i.test(s.slice(0,items[i].index).split(/(?=[;,])/).at(-1)))r=2
   if(r===2){finite=true;}
   if(r===2||r===3)previousVerb=r
   result.push(r)
@@ -7190,11 +7196,64 @@ function judge(s,items,weights){
  return result
 }
 function knownAdverb(a){return /^(heute|gestern|morgen|später|bald|vielleicht|immer|oft|manchmal|selten|nie|gerne|gern|leider|plötzlich|deshalb|darum|trotzdem|zuerst|schon|auch|jetzt|danach|hier|dort|nun|endlich|so|wie|wohin|weshalb|wieso|wem|wen|wessen|warum|wer|was|wann|wo)$/.test(a)}
+function practiceParts(s,mode){
+ if(mode==='whole'||(mode==='auto'&&(s.match(tokenPattern)||[]).length<16&&!s.includes(';')))return [s]
+ let parts=[],start=0,stack=[]
+ const pairs={'(':')','[':']','{':'}','„':'“','‚':'‘','«':'»','»':'«','“':'”','"':'"'}
+ const verbsIn=str=>(str.match(tokenPattern)||[]).some(x=>aux.has(lower(x))||forms.has(lower(x))||lookupForms.has(lower(x))||infinitives.has(lower(x))||/^[a-zäöüß]{3,}(?:st|en|t|te|ten)$/.test(x))
+ for(let i=0;i<s.length;i++){
+  let c=s[i]
+  if(stack.at(-1)===c){stack.pop();continue}
+  if(pairs[c]){stack.push(pairs[c]);continue}
+  if(stack.length||![';',','].includes(c)||/\d/.test(s[i+1]||''))continue
+  let left=s.slice(start,i),right=s.slice(i+1).trimStart(),next=right.split(/[,;]/)[0]
+  if(!left.match(tokenPattern)||!right.match(tokenPattern))continue
+  let clause=/^(?:aber|denn|doch|sondern|dass|ob|weil|falls|wenn|als|während|damit|obwohl|bevor|nachdem|sobald|bis|sodass|sofern|indem|deshalb|trotzdem|wobei|soweit|solange|seitdem|zumal|wohingegen)\b/i.test(right)
+  let infinitive=/^(?:ohne|um|statt|anstatt|außer)\b/i.test(right)&&/\bzu\b|\p{L}zu\p{L}/u.test(next)
+  let joined=/^(?:und|oder|die|der|das|den|dem|deren|dessen|welche[nrms]?|was|wie|warum|wo|wer|ich|du|er|sie|es|wir|ihr|man)\b/i.test(right)
+  if(c===';'||infinitive||((clause||joined||mode==='fine')&&verbsIn(left)&&verbsIn(next))){
+   parts.push(s.slice(start,i+1).trim());start=i+1
+  }
+ }
+ parts.push(s.slice(start).trim())
+ return parts
+}
+function regroup(full,mode,old){
+ const pool=new Map()
+ for(let g of old){
+  let key=g.full||g.s
+  if(!pool.has(key))pool.set(key,[])
+  if(!g.offset)pool.get(key).push({marks:{},open:false,passed:true})
+  const slot=pool.get(key).at(-1)
+  if(!slot)continue
+  for(let [i,r] of Object.entries(g.marks))slot.marks[(g.offset||0)+Number(i)]=r
+  slot.open||=g.open
+  slot.passed&&=!!g.ok
+ }
+ const groups=[]
+ full.forEach((s,n)=>{
+  let previous=pool.get(s)?.shift(),pieces=practiceParts(s,mode),offset=0
+  pieces.forEach((part,i)=>{
+   let len=(part.match(tokenPattern)||[]).length,marks={}
+   for(let j=0;j<len;j++)if(previous?.marks[offset+j])marks[j]=previous.marks[offset+j]
+   groups.push({s:part,full:s,num:n+1,part:i+1,total:pieces.length,offset,marks,ok:!!previous?.passed,open:previous?previous.open&&i===0:!groups.length})
+   offset+=len
+  })
+ })
+ if(groups.length&&!groups.some(g=>g.open))groups[0].open=true
+ return groups
+}
+
 const exerciseKey='leseblatt-satzrollen-2'
 let draft={text:'',groups:[]}
 try{let cached=JSON.parse(sessionStorage.getItem(exerciseKey));if(cached?.groups&&typeof cached.text==='string')draft=cached}catch{}
-if(draft.rules!==21){for(let g of draft.groups)g.ok=false;draft.rules=21}
-function keepExercise(){draft.rules=21;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==22){
+ for(let g of draft.groups)g.ok=false
+ draft.mode='auto'
+ draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
+ draft.rules=22
+}
+function keepExercise(){draft.rules=22;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7219,19 +7278,27 @@ function practice(){
  el('summary',guide,'So wird markiert')
  ;['Person · Personalpronomen wie ich, es oder dich, Eigennamen und Nomen, die als Subjekt stehen. Markiere beim Subjekt nur das Nomen, nicht den Artikel.','Zustand · Das gebeugte Verb jedes Teilsatzes, auch ein Hilfs- oder Modalverb.','Handlung · Weitere Verben im Infinitiv oder Partizip.','Fragewörter wie was, wer, wann, wo, wie, warum und welche bleiben in dieser Übung unmarkiert. Auch die übrigen Verbindungswörter bleiben frei. Zum Ändern das Wort erneut antippen.'].forEach(x=>el('p',guide,x))
  el('p',guide,'Probe für Zustand: Aus „Ich will dich sehen“ wird „Will ich dich sehen?“ Auch im Nebensatz gibt es ein gebeugtes Verb, selbst wenn es ganz am Ende steht.')
+ el('p',guide,'Lange Sätze werden in Übungsteile gegliedert. Die Prüfung berücksichtigt immer den ganzen Satz. Beim Wechsel der Aufteilung bleiben deine Markierungen erhalten.')
  let example=el('p',guide)
  for(let [a,b] of [['Ich',1],['weiß',2],[', dass',0],['Mia',1],['das Buch',0],['liest',2]]){if(b)el('span',example,a,'role r'+b);else example.append(a);example.append(' ')}
  let ex=el('p',guide)
  ;[['Ich',1],['hätte',2],['es',1],['wissen',3],['sollen',3]].forEach(([a,b])=>{el('span',ex,a,'role r'+b);ex.append(' ')})
  el('p',guide,'Die automatische Prüfung kann mehrdeutige Formen falsch zuordnen. Text und Markierungen bleiben in diesem Tab. Sie werden nicht übertragen.')
  let link=el('a',guide,'Sprachmodell · UD German GSD, bearbeitet (CC BY-SA 4.0)','muted');link.href='https://github.com/UniversalDependencies/UD_German-GSD';link.target='_blank';link.rel='noopener';let license=el('a',guide,' · Lizenz','muted');license.href='https://creativecommons.org/licenses/by-sa/4.0/deed.de';license.target='_blank';license.rel='noopener'
+ const modeRow=el('label',root,'Aufteilung','modeRow')
+ let mode=el('select',modeRow)
+ for(const [v,title] of [['auto','Lange Sätze teilen'],['fine','Auch kurze Sätze teilen'],['whole','Ganze Sätze']])el('option',mode,title).value=v
+ mode.value=draft.mode||'auto'
+ mode.onchange=()=>{
+ draft.mode=mode.value
+ const all=draft.groups.filter(g=>!g.offset).map(g=>g.full||g.s)
+ draft.groups=regroup(all,draft.mode,draft.groups);keepExercise();draw()
+ }
  const deck=el('div',root)
  function split(){
  let parts=sentences(area.value)
  if(!parts.length){count.textContent='Bitte einen Satz eingeben.';return}
- let old=draft.groups.slice()
- draft.groups=parts.map((s,i)=>{let j=old.findIndex(g=>g.s===s);return j===-1?{s,marks:{},open:i===0}:old.splice(j,1)[0]})
- if(!draft.groups.some(x=>x.open))draft.groups[0].open=true
+ draft.mode=mode.value;draft.groups=regroup(parts,draft.mode,draft.groups)
  editor.open=false;editor.querySelector('summary').textContent='Text bearbeiten';keepExercise();draw()
  }
  function draw(){
@@ -7248,16 +7315,19 @@ function practice(){
  card.open=g.open
  card.ontoggle=()=>{g.open=card.open;keepExercise()}
  const summary=el('summary',card)
- el('strong',summary,'Satz '+(index+1));let flag=el('span',summary)
+ const label='Satz '+g.num+(g.total>1?' · Teil '+g.part+' von '+g.total:'')
+ el('strong',summary,label);let flag=el('span',summary)
  el('span',summary,g.s,'preview')
  const text=el('div',card,'','markedText'),items=[...g.s.matchAll(tokenPattern)],buttons=[]
  let offset=0
  items.forEach((item,i)=>{
- text.append(g.s.slice(offset,item.index))
+ let gap=g.s.slice(offset,item.index)
+ if(i&&/^[,;:.!?)]/.test(gap))gap='\u2060'+gap
+ text.append(gap)
  let b=btn(text,item[0],()=>choose(i),null,'term')
  buttons.push(b);offset=item.index+item[0].length
  })
- text.append(g.s.slice(offset))
+ text.append(g.s.slice(offset).replace(/^([,;:.!?)])/,'\u2060$1'))
  const feedback=el('div',card,'','feedback');feedback.setAttribute('aria-live','polite')
  let actions=el('div',card,'','row')
  let reset=action(actions,'Zurücksetzen',()=>{g.marks={};invalidate()})
@@ -7271,7 +7341,7 @@ function practice(){
  function invalidate(){g.ok=false;card.classList.remove('needs');feedback.replaceChildren();paint();keepExercise()}
  function choose(i){
  popup(items[i][0]);let panel=el('div',box,'','roleChoices')
- el('small',panel,'Satz '+(index+1)+' · Wort '+(i+1))
+ el('small',panel,label+' · Wort '+(i+1))
  for(let r of [1,2,3,0]){
  let option=btn(panel,roles[r],()=>{if(r)g.marks[i]=r;else delete g.marks[i];box.close();invalidate();buttons[i].focus({preventScroll:true})},null,'choice')
  option.setAttribute('aria-pressed',String((g.marks[i]||0)===r))
@@ -7281,7 +7351,8 @@ function practice(){
  async function verify(all){
  check.disabled=true
  let [model]=await Promise.all([roleModel(),readyForms])
- let expected=judge(g.s,items,model)
+ let full=g.full||g.s
+ let expected=judge(full,[...full.matchAll(tokenPattern)],model).slice(g.offset,g.offset+items.length)
  let wrong=expected.map((r,i)=>r!==(g.marks[i]||0)?i:-1).filter(i=>i>=0)
  g.ok=!wrong.length;paint();feedback.replaceChildren();check.disabled=false
  card.classList.toggle('needs',!g.ok)
@@ -7380,7 +7451,7 @@ function chainList(p,draw,note){
  }
 }
 
-const appVersion='2.1.0'
+const appVersion='2.2.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
