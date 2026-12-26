@@ -117,7 +117,7 @@ dialog button.lookupTitle{display:inline;text-align:left;font:inherit;color:var(
 .lookupTitle svg{width:19px;height:19px}
 dialog .row button.toLabels{flex:0 0 100%;text-align:left;color:var(--accent);border:0;padding:4px 0;margin:0;min-height:34px;font-size:15px}
 dialog .row:has(.toLabels){max-height:34dvh}
-</style>
+.term.fixedPerson{box-shadow:inset 0 -3px #3176a9;text-decoration:underline dotted;text-underline-offset:.16em}</style>
 <body><main></main><footer id="release">Leseblatt</footer><dialog></dialog>
 <script>
 "use strict";
@@ -7279,6 +7279,7 @@ function judge(s,items,weights){
   if(initial&&wissenFinite.has(a)&&/^(ich|du|er|sie|es|wir|ihr|man)$/.test(next)){result[j]=2;continue}
   if(personal.has(a))continue
   if(initial&&a==='folge'&&/^(?:[0-9]+|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|nummer|ist|war)$/.test(next)){result[j]=1;continue}
+  if(initial&&/^(und|oder)$/.test(next)&&/(?:erie|erei|heit|keit|schaft|ion|ung|tät|ismus|ment|nis)$/.test(a)&&!knownAdverb(a)&&!aux.has(a)){result[j]=1;continue}
   if(!initial){
    if(['Ihr','Ihre','Ihren','Ihrem','Ihrer','Ihres','Dein','Deine','Deinem','Deinen','Euer','Eure'].includes(raw)&&upper(w(j+1))){result[j]=0;continue}
    if(/^(?:Sie|Ihnen|Ihr|Du|Dir|Dich|Euch)$/.test(raw)){result[j]=1;continue}
@@ -7351,8 +7352,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==252)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=252;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==270)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=270;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7441,7 +7442,7 @@ function practice(){
  function paint(){
  card.classList.toggle('right',!!g.ok)
  flag.textContent=g.ok?'✓':'';flag.setAttribute('aria-label',g.ok?'Richtig':'')
- buttons.forEach((b,i)=>{let r=g.marks[i]||0;b.className='term'+(r?' r'+r:'')+(phraseHits.some(h=>items[i].index>=h.start&&items[i].index<h.end)?' inPhrase':'');b.setAttribute('aria-label',items[i][0]+' · '+roles[r])})
+ buttons.forEach((b,i)=>{let manual=g.marks[i]===4,r=manual?1:g.marks[i]||0;b.className='term'+(manual?' fixedPerson':'')+(r?' r'+r:'')+(phraseHits.some(h=>items[i].index>=h.start&&items[i].index<h.end)?' inPhrase':'');b.setAttribute('aria-label',items[i][0]+' · '+roles[r]+(manual?' · manuell':''))})
  reset.disabled=!Object.keys(g.marks).length;stats()
  }
  function invalidate(){g.ok=false;card.classList.remove('needs');feedback.replaceChildren();paint();keepExercise()}
@@ -7463,18 +7464,29 @@ function practice(){
  glass.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons.search+'"/></svg>'
  let panel=el('div',box,'','roleChoices')
  el('small',panel,label+' · Wort '+(i+1))
+ const manual=btn(panel,'Als Person festlegen',()=>{
+ if(g.marks[i]===4)g.marks[i]=1
+ else g.marks[i]=4
+ box.close();invalidate();buttons[i].focus({preventScroll:true})
+ },null,'choice')
+ const fixed=g.marks[i]===4
+ manual.replaceChildren()
+ el('span',manual,fixed?'Festlegung lösen':'Person festlegen','role r1')
+ el('small',manual,fixed?'Person wieder automatisch prüfen':'Nur dieses Wort beim Prüfen als Person akzeptieren')
+ manual.setAttribute('aria-label',fixed?'Festlegung lösen':'Person festlegen')
  for(let r of [1,2,3,0]){
  let option=btn(panel,roles[r],()=>{if(r)g.marks[i]=r;else delete g.marks[i];box.close();invalidate();buttons[i].focus({preventScroll:true})},null,'choice')
  option.setAttribute('aria-pressed',String((g.marks[i]||0)===r))
  option.replaceChildren();el('span',option,r?roles[r]:'Ohne Markierung','role r'+r);el('small',option,hints[r])
  }
+ panel.append(manual)
  }
  async function verify(all){
  check.disabled=true
  let [model]=await Promise.all([roleModel(),readyForms])
  let full=g.full||g.s
  let expected=judge(full,[...full.matchAll(tokenPattern)],model).slice(g.offset,g.offset+items.length)
- let wrong=expected.map((r,i)=>r!==(g.marks[i]||0)?i:-1).filter(i=>i>=0)
+ let wrong=expected.map((r,i)=>g.marks[i]!==4&&r!==(g.marks[i]||0)?i:-1).filter(i=>i>=0)
  g.ok=!wrong.length;paint();feedback.replaceChildren();check.disabled=false
  card.classList.toggle('needs',!g.ok)
  if(all&&!g.ok)card.open=true
@@ -7656,7 +7668,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.6.0'
+const appVersion='2.7.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
