@@ -6915,7 +6915,7 @@ function dictionary(q){
  let data=await (await fetch(url,{signal:AbortSignal.timeout(8500)})).json()
  if(!data.parse){if(data.error?.code==='missingtitle')return null;throw Error()}
  let root=document.createElement('template');root.innerHTML=data.parse.text['*']
- let on=false,found=false,pics=[],synonyms=[],related=[],defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
+ let participleOf='',on=false,found=false,pics=[],synonyms=[],related=[],defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
  for(let node of root.content.querySelectorAll('h2,h3,p,li,tr,figure,.thumbinner,.gallerybox')){
  let t=clean(node)
  if(node.matches('h2')){on=t.includes('(Deutsch)');found||=on;continue}
@@ -6934,7 +6934,7 @@ function dictionary(q){
  }
  if(node.matches('h3')&&/^Verb\b/.test(t))verb=true
  if(node.matches('li')&&/des Verbs?\s/.test(t)){
- let a=node.querySelector('b a');if(a)lemma=clean(a)}
+ if(/^Partizip (?:II|Perfekt) des Verbs? /.test(t))participleOf=t.split(' ')[4];let a=node.querySelector('b a');if(a)lemma=clean(a)}
  if(node.matches('tr')){
  let a=node.querySelector('a[title^="Flexion:"]');if(a&&t.includes('Konjugation'))lemma=a.title.slice(8)
  let c=Array.from(node.cells,clean)
@@ -6974,9 +6974,28 @@ function dictionary(q){
  let pl=base.replace(/en$|n$/,'')
  register(q,[...a,base,pl+(/[td]$/.test(pl)?'et':'t'),base].join(' '))
  }}
- return {q,pics,synonyms,related,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
+ return {q,participleOf,pics,synonyms,related,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
  })().catch(()=>{memo.delete(q);return null})
  memo.set(q,task);return task
+}
+const negativeForms=new Map([
+ ['verschmutzt','verschmutzen'],['verletzt','verletzen'],['geöffnet','öffnen'],['gelesen','lesen'],
+ ['berührt','berühren'],['verändert','verändern'],['beantwortet','beantworten'],['benutzt','benutzen'],
+ ['gestört','stören'],['geklärt','klären'],['bezahlt','bezahlen'],['gewaschen','waschen'],
+ ['bemerkt','bemerken'],['erwartet','erwarten'],['geprüft','prüfen'],['geschrieben','schreiben']
+])
+async function negativeAdjective(k){
+ const m=/^un((?:ge|ver|be|er|ent|zer|miss)[a-zäöüß]+?(?:t|en))(?:en|es|em|er|e)?$/.exec(k)
+ if(!m)return
+ const part=m[1],q='un'+part
+ let verb=negativeForms.get(part)
+ if(!verb){
+ const positive=await dictionary(part)
+ verb=positive?.participleOf
+ if(!verb||!/^\p{Ll}+(?:en|eln|ern)$/u.test(verb))return
+ }
+ const d=await dictionary(q)
+ return {q,d,parts:['un-',part],derived:{part,verb},decl:q===k?null:{cases:[],bases:[q]}}
 }
 async function analyse(raw){
  let k=lower(raw),s=k==='abscnheidet'?'abschneidet':raw
@@ -6984,6 +7003,8 @@ async function analyse(raw){
  let pair=separated.get(k)
  if(pair)s=pair
  else if(/\s/.test(s))return {q:s,parts:[]}
+ const negative=await negativeAdjective(lower(s))
+ if(negative)return negative
  let options=verbOptions(s)
  let likely=options.find(x=>x!==lower(s))
  if(likely&&!infinitives.has(lower(s))&&!forms.has(lower(s))&&!/^[A-ZÄÖÜ]/.test(s)){
@@ -7070,7 +7091,7 @@ function definitions(p,q,d){
 async function results(p,raw){
  expressionLookup(p,raw)
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
- let {q,d,parts,decl,participle,alternatives=[]}=await analyse(raw)
+ let {q,d,parts,decl,participle,derived,alternatives=[]}=await analyse(raw)
  if(!p.isConnected)return
  status.remove()
  if(q!==raw)el('small',p,participle?'Infinitiv · Partizip: '+participle:decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)||infinitives.has(q)?'Infinitiv':'Grundform')
@@ -7092,11 +7113,23 @@ async function results(p,raw){
  if(parts.length){
  let line=el('div',p,'','row pieces')
  parts.forEach((part,i)=>{if(i)el('span',line,'+');action(line,part,()=>openWord(part))})
+ if(derived){
+ el('small',p,'Adjektiv · un- + Partizip II','muted')
+ words(el('p',p,'','sense'),q==='unverschmutzt'?'Sauber, frei von Schmutz oder Schadstoffen.':'Nicht '+derived.part+'.')
+ if(q==='unverschmutzt')words(el('p',p,'','sense'),'Das Wasser im Bach ist unverschmutzt.')
+ el('small',p,'Zugehöriges Verb · Infinitiv','muted')
+ const row=el('div',p,'','row pieces')
+ action(row,derived.verb,()=>openWord(derived.verb))
+ saveBtn(row,derived.verb)
+ }
  for(let part of parts){
  let sub=el('details',p);el('summary',sub,'Bedeutung von „'+part+'“')
- sub.ontoggle=async()=>{if(!sub.open||sub.dataset.loaded)return;sub.dataset.loaded='1';definitions(sub,part,await dictionary(part))}}
+ sub.ontoggle=async()=>{if(!sub.open||sub.dataset.loaded)return;sub.dataset.loaded='1';const entry=await dictionary(part)
+ if(derived&&!entry?.defs.length)el('p',sub,part==='un-'?'Diese Vorsilbe verneint die Eigenschaft.':'Partizip II von „'+derived.verb+'“.')
+ else definitions(sub,part,entry)}}
  }
- if(!q.includes(' '))definitions(p,q,d);else if(!p.querySelector('.phraseBox')){let phrase=await dictionary(q);if(phrase?.defs.length)definitions(p,q,phrase)}
+ if(derived&&!d?.defs.length){illustrate(p,d?.pics,q);relations(p,d)}
+ else if(!q.includes(' '))definitions(p,q,d);else if(!p.querySelector('.phraseBox')){let phrase=await dictionary(q);if(phrase?.defs.length)definitions(p,q,phrase)}
  let foot=el('div',p,'','muted');let cc=el('a',foot,'Wörterbuchauszüge · CC BY-SA 4.0');cc.href='https://creativecommons.org/licenses/by-sa/4.0/deed.de';cc.target='_blank'
  if(q!==raw)action(p,'Auch nach „'+raw+'“ suchen',()=>{let section=el('section',p);articles(section,raw);section.scrollIntoView()})
  let credit=el('a',foot,' · Verbformen: german-pos-dict / RosaeNLG (bearbeitet, CC BY-SA 4.0)');credit.href='https://github.com/languagetool-org/german-pos-dict';credit.target='_blank'
@@ -7623,7 +7656,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.5.2'
+const appVersion='2.6.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
