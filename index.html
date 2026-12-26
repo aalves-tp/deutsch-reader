@@ -105,6 +105,7 @@ button.stored:disabled{opacity:1;color:#cee6b3;background:#26352c;border-color:#
 .choice[aria-pressed=true]::before{content:'✓';float:right;color:var(--accent)}
 .modeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--soft);font:14px system-ui;margin:6px 0 12px;flex-wrap:wrap}
 .modeRow select{max-width:100%;font:16px system-ui;border:1px solid #54605f;padding:9px 6px;border-radius:6px;background:#1c2225;color:var(--ink)}
+.phraseJump{display:inline-block;vertical-align:middle;margin:0 .18em;padding:0 .25em;min-width:32px;min-height:32px;border:1px solid #947e55;border-radius:8px;color:#efca89;background:#302c24;font:600 16px/1.2 Georgia,serif}
 .inPhrase{ text-decoration:underline dotted #e4b873;text-underline-offset:5px }
 .phraseBox{border:1px solid #705e43;background:#26241f;color:#eee8db;padding:10px 12px;border-radius:7px;margin:12px 0;font:17px/1.48 Georgia,serif;overflow-wrap:anywhere}
 .phraseBox summary,.phraseBox strong{color:#f3cb93;font:600 15px/1.45 system-ui;padding:3px 0}
@@ -6685,7 +6686,16 @@ for(let x of items){let b=btn(p,x.title,()=>go('read',x.title),null,'item');b.re
 let t=document.createElement('textarea');t.innerHTML=(x.snippet||'').replace(/<[^>]*>/g,'');let s=el('span',b);for(let part of t.value.split(/([\p{L}\p{M}]+)/u))lower(part)===lower(q)?el('mark',s,part):s.append(part)}
 if(data.continue?.sroffset){let more=action(p,'Weitere Treffer',()=>{more.remove();articles(p,q,data.continue.sroffset)})}
 }catch{msg.remove();retry(p,()=>{p.replaceChildren();articles(p,q)})}}
-function words(p,s){let offset=0;const hints=detectIdioms(s);for(let part of s.split(/([\p{L}\p{M}]+)/u)){let pos=offset;offset+=part.length;if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);if(hints.some(h=>pos>=h.start&&pos<h.end))a.classList.add('inPhrase');a.onclick=()=>wordInText(part,s.slice(0,pos),s.slice(pos+part.length))}expressionPanels(p,hints)}
+function words(p,s){let offset=0;const hints=detectIdioms(s);for(let part of s.split(/([\p{L}\p{M}]+)/u)){let pos=offset;offset+=part.length;if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);const hit=hints.find(h=>pos>=h.start&&pos<h.end)
+ if(hit)a.classList.add('inPhrase')
+ a.onclick=()=>{
+ wordInText(part,s.slice(0,pos),s.slice(pos+part.length))
+ if(hit){let link=btn(box,'Wendung · '+hit.title,()=>openWord(hit.title),null,'phraseBox');box.querySelector('section')?.before(link)}
+ }
+ if(hit&&offset===hit.end){
+ const jump=btn(p,'Wendung nachschlagen · '+hit.title,()=>openWord(hit.title),null,'phraseJump')
+ jump.textContent='„…“'
+ }}expressionPanels(p,hints)}
 async function read(q,h){
 let a=el('article',main,'Artikel wird geladen …')
 try{let d=await wiki({prop:'extracts',explaintext:1,titles:q,redirects:1}),x=Object.values(d.query.pages)[0]
@@ -6915,17 +6925,18 @@ function dictionary(q){
  let data=await (await fetch(url,{signal:AbortSignal.timeout(8500)})).json()
  if(!data.parse){if(data.error?.code==='missingtitle')return null;throw Error()}
  let root=document.createElement('template');root.innerHTML=data.parse.text['*']
- let participleOf='',on=false,found=false,pics=[],synonyms=[],related=[],defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
+ let participleOf='',isNoun=false,on=false,found=false,pics=[],synonyms=[],related=[],defs=[],origin=[],lemma='',verb=false,rows=[],bases=new Set(),cases=new Set(),adj=false
  for(let node of root.content.querySelectorAll('h2,h3,p,li,tr,figure,.thumbinner,.gallerybox')){
  let t=clean(node)
  if(node.matches('h2')){on=t.includes('(Deutsch)');found||=on;continue}
  if(!on)continue
  if(node.matches('figure,.thumbinner,.gallerybox')){extractPicture(node,pics);continue}
+ if(node.matches('h3')&&/^Substantiv/.test(t))isNoun=true
  if(node.matches('h3')&&/^Adjektiv\b/.test(t))adj=true
  if(node.matches('li')&&/^(Nominativ|Genitiv|Dativ|Akkusativ)\b/.test(t)){
  let info=t.match(/^(Nominativ|Genitiv|Dativ|Akkusativ)(?: (?:Singular|Plural))?(?: (?:Neutrum|Maskulinum|Femininum))?/)
  if(info)cases.add(info[0])
- let link=node.querySelector('b a[title]')
+ let link=node.querySelector('b a[title], strong a[title], a[title] b')?.closest('a')||Array.from(node.querySelectorAll('a[title]')).at(-1)
  if(link&&/des (?:Adjektivs|Substantivs|Nomens|Pronomens|Artikels)\b/.test(t))bases.add(link.title)
  }
  if(node.matches('tr')&&t.includes('ist eine flektierte Form von')&&!t.includes('gesamte Konjugation')){
@@ -6974,7 +6985,7 @@ function dictionary(q){
  let pl=base.replace(/en$|n$/,'')
  register(q,[...a,base,pl+(/[td]$/.test(pl)?'et':'t'),base].join(' '))
  }}
- return {q,participleOf,pics,synonyms,related,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
+ return {q,isNoun,participleOf,pics,synonyms,related,defs:[...new Set(defs)],origin,adj,bases:[...bases],cases:[...cases],lemma:verb?'':lemma,verb}
  })().catch(()=>{memo.delete(q);return null})
  memo.set(q,task);return task
 }
@@ -6997,12 +7008,40 @@ async function negativeAdjective(k){
  const d=await dictionary(q)
  return {q,d,parts:['un-',part],derived:{part,verb},decl:q===k?null:{cases:[],bases:[q]}}
 }
+const nounIndex=new Map()
+for(const pair of ('Plakat:Plakate Aufklärung:Aufklärungen Werbung:Werbungen Wahl:Wahlen Information:Informationen Veranstaltung:Veranstaltungen Bildung:Bildungen Ausstellung:Ausstellungen Schule:Schulen Arbeit:Arbeiten Kind:Kinder Buch:Bücher Haus:Häuser Tür:Türen Wand:Wände Fenster:Fenster Bild:Bilder Zeitung:Zeitungen Artikel:Artikel Text:Texte Platz:Plätze Schild:Schilder Blatt:Blätter Plan:Pläne Raum:Räume Amt:Ämter Stadt:Städte Land:Länder Spiel:Spiele Straße:Straßen Auto:Autos Tisch:Tische Tasche:Taschen Hund:Hunde Baum:Bäume Weg:Wege Tag:Tage Jahr:Jahre Zeit:Zeiten Frage:Fragen Antwort:Antworten Gruppe:Gruppen Wort:Wörter Satz:Sätze Film:Filme Foto:Fotos Karte:Karten Zug:Züge Bahnhof:Bahnhöfe Zimmer:Zimmer Lehrer:Lehrer Schüler:Schüler Freund:Freunde Zeitung:Zeitungen Heft:Hefte Mittel:Mittel Maßnahme:Maßnahmen Kampagne:Kampagnen Behörde:Behörden Geschichte:Geschichten Gesetz:Gesetze Bericht:Berichte Schutz:Schutz Wasser:Wasser Dach:Dächer Feuer:Feuer Fahrzeug:Fahrzeuge Zeichen:Zeichen Verkehr:Verkehr Unfall:Unfälle Sicherheit:Sicherheiten Gesundheit:Gesundheiten Forschung:Forschungen Projekt:Projekte Ergebnis:Ergebnisse Material:Materialien Arbeit:Arbeiten Möglichkeit:Möglichkeiten Programm:Programme System:Systeme Problem:Probleme Thema:Themen').split(' ')){
+ const [base,plural]=pair.split(':')
+ for(const f of [base,plural,plural.match(/[ns]$/)?plural:plural+'n'])nounIndex.set(lower(f),base)
+}
+nounIndex.set('plakats','Plakat')
+nounIndex.set('plakäte','Plakat')
+const localGloss={Aufklärungsplakat:'Ein Plakat, das über ein Thema informiert oder auf Gefahren aufmerksam macht.',Plakat:'Ein großes Blatt mit Text oder Bildern, das öffentlich ausgehängt wird.',Aufklärung:'Hier gemeint ist die Vermittlung von Wissen über ein Thema.'}
+async function nounLookup(k,raw){
+ const make=async(q,parts=[],join='')=>({q,parts,join,noun:true,d:await dictionary(q),decl:k===lower(q)?null:{bases:[q],cases:[]}})
+ const direct=nounIndex.get(k)
+ if(direct&&(direct==='Plakat'||(lower(direct)!==k&&(/^[A-ZÄÖÜ]/.test(raw)||(!lookupForms.has(k)&&!infinitives.has(k)&&!forms.has(k))))))return make(direct)
+ if(k.length<7||!/^\p{Ll}+$/u.test(k))return
+ for(let i=3;i<=k.length-3;i++){
+ const head=nounIndex.get(k.slice(i))
+ if(!head)continue
+ const stem=k.slice(0,i)
+ for(const link of ['','s','es','n','en','er','e']){
+ if(!stem.endsWith(link))continue
+ const root=stem.slice(0,stem.length-link.length)
+ const left=nounIndex.get(root)||((link==='s'&&/^.{3,}(?:ung|heit|keit|schaft|tion|tät)$/.test(root))?cap(root):null)
+ if(!left||lower(left)!==root)continue
+ return make(cap(stem)+lower(head),[left,head],link)
+ }
+ }
+}
 async function analyse(raw){
  let k=lower(raw),s=k==='abscnheidet'?'abschneidet':raw
  await readyForms
  let pair=separated.get(k)
  if(pair)s=pair
  else if(/\s/.test(s))return {q:s,parts:[]}
+ const noun=await nounLookup(k,raw)
+ if(noun)return noun
  const negative=await negativeAdjective(lower(s))
  if(negative)return negative
  let options=verbOptions(s)
@@ -7031,6 +7070,18 @@ async function analyse(raw){
  let participle=null
  if(decl&&d?.lemma&&d.lemma!==q){
  participle=q;q=d.lemma;d=await dictionary(q)
+ }
+ if(!d?.defs?.length&&!decl&&!v&&!likely){
+ const compound=key.match(/^(.{3,}(?:ung|heit|keit|schaft|tion|tät))s([a-zäöüß]{4,})$/)
+ if(compound){
+ const [,left,right]=compound
+ const entry=await dictionary(cap(right))
+ const base=entry?.bases.find(x=>/^[A-ZÄÖÜ]/.test(x))||(entry?.isNoun?cap(right):null)
+ if(base){
+ const single=cap(left)+'s'+lower(base)
+ return {q:single,d:await dictionary(single),noun:true,parts:[cap(left),base],join:'s'}
+ }
+ }
  }
  if(!d&&!decl&&likely&&q!==likely){q=likely;d=await dictionary(q)}
  const alternatives=options.filter(x=>x!==q&&(!/^[A-ZÄÖÜ]/.test(raw)||!d?.defs.length))
@@ -7091,10 +7142,10 @@ function definitions(p,q,d){
 async function results(p,raw){
  expressionLookup(p,raw)
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
- let {q,d,parts,decl,participle,derived,alternatives=[]}=await analyse(raw)
+ let {q,d,parts,decl,participle,derived,noun,join,alternatives=[]}=await analyse(raw)
  if(!p.isConnected)return
  status.remove()
- if(q!==raw)el('small',p,participle?'Infinitiv · Partizip: '+participle:decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)||infinitives.has(q)?'Infinitiv':'Grundform')
+ if(q!==raw)el('small',p,noun?'Grundform · Singular':participle?'Infinitiv · Partizip: '+participle:decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)||infinitives.has(q)?'Infinitiv':'Grundform')
  let head=el('div',p,'','row')
  if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
  action(head,'Satzstudio',()=>go('practice'))
@@ -7112,7 +7163,8 @@ async function results(p,raw){
  }
  if(parts.length){
  let line=el('div',p,'','row pieces')
- parts.forEach((part,i)=>{if(i)el('span',line,'+');action(line,part,()=>openWord(part))})
+ parts.forEach((part,i)=>{if(i)el('span',line,join?' + '+join+' + ':'+');action(line,part,()=>openWord(part))})
+ if(join)el('small',p,'„'+join+'“ verbindet die beiden Wortteile (Fugenelement).','muted')
  if(derived){
  el('small',p,'Adjektiv · un- + Partizip II','muted')
  words(el('p',p,'','sense'),q==='unverschmutzt'?'Sauber, frei von Schmutz oder Schadstoffen.':'Nicht '+derived.part+'.')
@@ -7125,10 +7177,12 @@ async function results(p,raw){
  for(let part of parts){
  let sub=el('details',p);el('summary',sub,'Bedeutung von „'+part+'“')
  sub.ontoggle=async()=>{if(!sub.open||sub.dataset.loaded)return;sub.dataset.loaded='1';const entry=await dictionary(part)
- if(derived&&!entry?.defs.length)el('p',sub,part==='un-'?'Diese Vorsilbe verneint die Eigenschaft.':'Partizip II von „'+derived.verb+'“.')
+ if(!entry?.defs.length&&Object.hasOwn(localGloss,part))words(el('p',sub),localGloss[part]);else if(derived&&!entry?.defs.length)el('p',sub,part==='un-'?'Diese Vorsilbe verneint die Eigenschaft.':'Partizip II von „'+derived.verb+'“.')
  else definitions(sub,part,entry)}}
  }
- if(derived&&!d?.defs.length){illustrate(p,d?.pics,q);relations(p,d)}
+ if(noun&&parts.length&&!d?.defs.length&&!Object.hasOwn(localGloss,q))el('p',p,'Die Bedeutungen der einzelnen Wortteile findest du oben.','muted')
+ else if(!d?.defs.length&&Object.hasOwn(localGloss,q))words(el('p',p,'','sense'),localGloss[q])
+ else if(derived&&!d?.defs.length){illustrate(p,d?.pics,q);relations(p,d)}
  else if(!q.includes(' '))definitions(p,q,d);else if(!p.querySelector('.phraseBox')){let phrase=await dictionary(q);if(phrase?.defs.length)definitions(p,q,phrase)}
  let foot=el('div',p,'','muted');let cc=el('a',foot,'Wörterbuchauszüge · CC BY-SA 4.0');cc.href='https://creativecommons.org/licenses/by-sa/4.0/deed.de';cc.target='_blank'
  if(q!==raw)action(p,'Auch nach „'+raw+'“ suchen',()=>{let section=el('section',p);articles(section,raw);section.scrollIntoView()})
@@ -7668,7 +7722,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.7.0'
+const appVersion='2.8.0'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
