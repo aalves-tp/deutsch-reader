@@ -6783,7 +6783,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.
 function saveBtn(r,q){
  const key=lower(q)
  let b=action(r,'Merken',async function save(){
- if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);trailBar(box);results(el('section',box),q);save()})
+ if(!secret)return connect(()=>{if(r.isConnected&&main.contains(r))return save();popup(q);box.querySelector('.row').append(b);trailBar(box);results(el('section',box),q,context);save()})
  if(unavailable){try{await sync()}catch{}return}
  if(entries.get(key)?.[1])return
  b.dataset.writing='1'
@@ -6880,7 +6880,7 @@ function wordInText(word,before,after){
  let start=lower(word),tail=lower(after.split(/[.,;:!?\n]/)[0]),parts=tokens(tail)
  const pair=separated.get(start+' '+parts.at(-1))
  if(pair&&parts.length&&parts.length<=14&&(!before.trim()||!word.match(/^[A-ZÄÖÜ]/)))return openWord(start+' '+parts.at(-1))
- openWord(word)
+ openWord(word,adjectiveContext(before,after))
 }
 function extractPicture(node,pics){
  const img=node.querySelector('img,video[poster]'),link=node.querySelector('a[href*="Datei:"]')
@@ -7015,7 +7015,7 @@ for(const pair of ('Plakat:Plakate Aufklärung:Aufklärungen Werbung:Werbungen W
 }
 nounIndex.set('plakats','Plakat')
 nounIndex.set('plakäte','Plakat')
-const localGloss={Aufklärungsplakat:'Ein Plakat, das über ein Thema informiert oder auf Gefahren aufmerksam macht.',Plakat:'Ein großes Blatt mit Text oder Bildern, das öffentlich ausgehängt wird.',Aufklärung:'Hier gemeint ist die Vermittlung von Wissen über ein Thema.'}
+const localGloss={nötig:'Erforderlich oder notwendig. Beispiel: Ist das wirklich nötig?',nötigen:'Jemanden durch Druck oder Zwang zu etwas bringen.',Aufklärungsplakat:'Ein Plakat, das über ein Thema informiert oder auf Gefahren aufmerksam macht.',Plakat:'Ein großes Blatt mit Text oder Bildern, das öffentlich ausgehängt wird.',Aufklärung:'Hier gemeint ist die Vermittlung von Wissen über ein Thema.'}
 async function nounLookup(k,raw){
  const make=async(q,parts=[],join='')=>({q,parts,join,noun:true,d:await dictionary(q),decl:k===lower(q)?null:{bases:[q],cases:[]}})
  const direct=nounIndex.get(k)
@@ -7034,7 +7034,36 @@ async function nounLookup(k,raw){
  }
  }
 }
-async function analyse(raw){
+const adjBases=new Set('nötig wichtig richtig billig ruhig fertig heilig steinig offen trocken schön gut schlecht leicht schwer klein groß neu lang kurz alt jung schnell langsam klar stark schwach breit tief fest weit frei sicher einfach sauber genau gleich passend notwendig'.split(' '))
+function adjectiveContext(before='',after=''){
+ const prev=lower(before.match(/\p{L}+\s*$/u)?.[0]?.trim()||'')
+ const noun=/^\s+[A-ZÄÖÜ]\p{L}+/u.test(after)
+ if(noun&&/^(der|die|das|den|dem|des|alle[nrs]?|diese[nsrm]?|jede[nsrm]?|welche[nsrm]?|zum|zur|am|im|beim|vom|mit|ohne|für|sehr|ganz|(?:k?ein|mein|dein|sein|ihr|unser|euer)e?[nsmr]?)$/.test(prev))return 'adj'
+ if(/^(ich|du|er|sie|es|wir|ihr|mich|dich|ihn|uns|euch|jemanden|niemanden|zu|kann|können|will|wollen|darf|dürfen|muss|müssen|soll|sollen|würde|würden)$/.test(prev))return 'verb'
+ return noun?'adj':''
+}
+async function adjectiveChoice(k,raw,context){
+ if(!/^\p{Ll}{3,}$/u.test(k))return
+ const stem=k.replace(/(?:em|en|er|es|e)$/,'')
+ const known=adjBases.has(k)
+ const check=known||adjBases.has(stem)||k.endsWith('en')||forms.has(k)||context==='adj'
+ if(!check||raw!==k&&!known&&!adjBases.has(stem)&&context!=='adj')return
+ const exact=known?null:await dictionary(k)
+ const isVerb=infinitives.has(k)||exact?.verb||k==='nötigen'
+ let base=known?k:adjBases.has(stem)?stem:null
+ if(!base&&exact?.adj&&exact.defs.length&&!exact.verb&&!exact.bases.length)base=k
+ if(!base&&stem!==k&&stem.length>=3&&(context==='adj'||k.endsWith('en')||exact?.bases.includes(stem))){
+ const candidate=await dictionary(stem)
+ if(candidate?.adj&&candidate.defs.length)base=stem
+ }
+ if(!base)return
+ const verb=isVerb?k:verbOptions(k).find(x=>x!==base)||(base==='nötig'?'nötigen':null)
+ const verbal=context==='verb'&&verb&&k!==base&&(!adjBases.has(stem)||verb===k||k===stem+'e')
+ if(verbal||isVerb&&context!=='adj'&&base!==k)
+ return {q:verb,d:await dictionary(verb),parts:partsFor(verb),reading:'Verb · Infinitiv',other:base,otherLabel:'Adjektiv'}
+ return {q:base,d:await dictionary(base),parts:partsFor(base),reading:k===base?'Adjektiv':'Adjektiv · Grundform',other:verb,otherLabel:'Verb'}
+}
+async function analyse(raw,context=''){
  let k=lower(raw),s=k==='abscnheidet'?'abschneidet':raw
  await readyForms
  let pair=separated.get(k)
@@ -7044,6 +7073,8 @@ async function analyse(raw){
  if(noun)return noun
  const negative=await negativeAdjective(lower(s))
  if(negative)return negative
+ const choice=!pair&&await adjectiveChoice(k,raw,context)
+ if(choice)return choice
  let options=verbOptions(s)
  let likely=options.find(x=>x!==lower(s))
  if(likely&&!infinitives.has(lower(s))&&!forms.has(lower(s))&&!/^[A-ZÄÖÜ]/.test(s)){
@@ -7139,16 +7170,18 @@ function definitions(p,q,d){
  illustrate(p,[...unused],q)
  relations(p,d)
 }
-async function results(p,raw){
+async function results(p,raw,context){
  expressionLookup(p,raw)
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
- let {q,d,parts,decl,participle,derived,noun,join,alternatives=[]}=await analyse(raw)
+ let {q,d,parts,decl,participle,derived,noun,join,reading,other,otherLabel,alternatives=[]}=await analyse(raw,context)
  if(!p.isConnected)return
  status.remove()
- if(q!==raw)el('small',p,noun?'Grundform · Singular':participle?'Infinitiv · Partizip: '+participle:decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)||infinitives.has(q)?'Infinitiv':'Grundform')
+ if(reading)el('small',p,reading,'muted')
+ else if(q!==raw)el('small',p,noun?'Grundform · Singular':participle?'Infinitiv · Partizip: '+participle:decl?(decl.guess?'Mögliche Grundform':'Grundform · Deklination'):lower(raw)==='abscnheidet'?'Schreibweise: abschneidet':d?.verb||verbs.has(q)||infinitives.has(q)?'Infinitiv':'Grundform')
  let head=el('div',p,'','row')
  if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
  action(head,'Satzstudio',()=>go('practice'))
+ if(other&&other!==q)action(p,otherLabel+' · '+other,()=>openWord(other,otherLabel==='Verb'?'verb':'adj'))
  for(let v of alternatives)action(p,'Auch Verbform von „'+v+'“',()=>openWord(v))
  if(!decl&&d?.bases?.length&&d.defs.length&&!d.verb){for(let x of d.bases)action(p,'Auch eine Form von „'+x+'“',()=>openWord(x))}
  if(decl){
@@ -7563,7 +7596,7 @@ function practice(){
    choose(i);scrollTo(0,y)
    box.querySelector('.lookupTitle')?.focus({preventScroll:true})
   }
-  openWord(word)
+  openWord(word,adjectiveContext(g.s.slice(0,items[i].index),g.s.slice(items[i].index+word.length)))
  },null,'lookupTitle')
  lookup.textContent=word
  const glass=el('span',lookup)
@@ -7620,17 +7653,17 @@ function insertWord(q){
  trail=trail.slice(0,cursor+1);if(trail[cursor]!==q){trail.push(q);cursor=trail.length-1}
  rememberTrail()
 }
-function openWord(q){
+function openWord(q,context){
  insertWord(q)
- showWord(cursor)
+ showWord(cursor,context)
 }
-function showWord(i){
+function showWord(i,context){
  if(!trail[i])return
  trail=trail.slice(0,i+1);cursor=i;rememberTrail()
  const q=trail[i],row=popup(q)
  saveBtn(row,q)
  trailBar(box)
- results(el('section',box),q)
+ results(el('section',box),q,context)
  refreshBar()
 }
 function refreshBar(){
@@ -7775,7 +7808,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.3'
+const appVersion='2.8.4'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
