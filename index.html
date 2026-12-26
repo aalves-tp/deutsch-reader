@@ -7201,7 +7201,7 @@ async function roleModel(){
  return modelPromise
 }
 const roles=['Verbindung','Person','Zustand','Handlung']
-const hints=['Unmarkiert lassen','Personalpronomen oder Nomen jeder Art','Gebeugtes Verb, auch im Imperativ','Infinitiv oder Partizip im Verbgefüge']
+const hints=['Unmarkiert lassen','Nomen oder nicht reflexiv verwendetes Personalpronomen','Gebeugtes Verb, auch im Imperativ','Infinitiv oder Partizip im Verbgefüge']
 const tokenPattern=/\p{L}[\p{L}\p{M}]*(?:[-’']\p{L}[\p{L}\p{M}]*)*|\d+(?:[.,:]\d+)*/gu
 function sentences(text){
  const output=[]
@@ -7376,6 +7376,29 @@ function judge(s,items,weights){
   if(knownAdverb(a)&&result[j]!==2){result[j]=0;continue}
   if(result[j]===0&&result[j+1]===2&&!aux.has(a)&&!lookupForms.has(a)&&!/(lich|weise|mals)$/.test(a))result[j]=1
  }
+ // Rückbezug innerhalb eines Teilsatzes, auch bei umgestellter Wortfolge.
+ const subjectOf=new Map([['mich','ich'],['mir','ich'],['dich','du'],['dir','du'],['uns','wir'],['euch','ihr']])
+ const low=words.map(lower)
+ let subject='',command='',start=0
+ for(let i=0;i<words.length;i++){
+  const a=low[i],gap=i?s.slice(items[i-1].index+w(i-1).length,items[i].index):''
+  if(/[,;:!?]/.test(gap)||/^(weil|dass|wenn|ob|aber|obwohl|damit|während)$/.test(a)){
+   subject=command='';start=i
+  }
+  if(/^(ich|du|wir|ihr|er|sie|es|man)$/.test(a)&&!(a==='ihr'&&upper(w(i+1))))subject=a
+  if(commandsHere.has(i)||i===start&&/^(wasch|wasche|setz|setze|beeil|beeile|freu|freue|ruh|ruhe|merk|merke|zieh|ziehe|nimm|gönn|gönne|meld|melde|erinnere|konzentriere|entspann|entspanne|stell|stelle|wascht|setzt|beeilt|freut|ruht|merkt|zieht|nehmt|gönnt|meldet|erinnert|konzentriert|entspannt|stellt)$/.test(a)&&/^(dich|dir|euch)$/.test(low[i+1])){
+   command=a.endsWith('t')&&!/^(halt|wart)$/.test(a)?'ihr':'du'
+   subject='';result[i]=2
+  }
+  if(a==='sich'||/^(fürs|ins|ans|aufs|ums|durchs|übers|unters|vors|hinterm|hinters|überm|unterm|vorm|beim|vom|zum|zur|am|im)$/.test(a.replace(/[’']/g,''))){
+   result[i]=0;continue
+  }
+  const target=subjectOf.get(a)
+  if(!target)continue
+  let actor=subject||command
+  if(!actor&&result[i+1]===2)actor=low[i+2]
+  result[i]=actor===target?0:1
+ }
  return result
 }
 function knownAdverb(a){return /^(heute|gestern|morgen|später|bald|vielleicht|immer|oft|manchmal|selten|nie|gerne|gern|leider|plötzlich|deshalb|darum|trotzdem|zuerst|schon|auch|jetzt|danach|hier|dort|nun|endlich|so|wie|wohin|weshalb|wieso|wem|wen|wessen|warum|wer|was|wann|wo)$/.test(a)}
@@ -7436,8 +7459,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==282)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=282;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==283)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=283;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7460,7 +7483,7 @@ function practice(){
  for(let i=1;i<=3;i++)el('span',legend,roles[i],'role r'+i)
  let guide=el('details',root,'','rules')
  el('summary',guide,'So wird markiert')
- ;['Person · Personalpronomen und alle Nomen, auch Eigennamen und substantivierte Verben oder Adjektive. Artikel und gewöhnliche Adjektive bleiben frei.','Zustand · Das gebeugte Verb jedes Teilsatzes, auch ein Hilfs- oder Modalverb. Aufforderungen stehen ebenfalls in dieser Kategorie: „Folge uns und entdecke unsere offenen Stellen.“ Markiere „Folge“ und „entdecke“ als Zustand.','Handlung · Weitere Verben im Infinitiv oder Partizip.','Fragewörter wie was, wer, wann, wo, wie, warum und welche bleiben in dieser Übung unmarkiert. Auch die übrigen Verbindungswörter bleiben frei. Zum Ändern das Wort erneut antippen.'].forEach(x=>el('p',guide,x))
+ ;['Person · Personalpronomen und alle Nomen, auch Eigennamen und substantivierte Verben oder Adjektive. Artikel, Verschmelzungen wie „fürs“, gewöhnliche Adjektive und Reflexivpronomen bleiben frei. In „Ich wasche mich“ bleibt „mich“ frei. In „Er sieht mich“ zählt „mich“ als Person.','Zustand · Das gebeugte Verb jedes Teilsatzes, auch ein Hilfs- oder Modalverb. Aufforderungen stehen ebenfalls in dieser Kategorie: „Folge uns und entdecke unsere offenen Stellen.“ Markiere „Folge“ und „entdecke“ als Zustand.','Handlung · Weitere Verben im Infinitiv oder Partizip.','Fragewörter wie was, wer, wann, wo, wie, warum und welche bleiben in dieser Übung unmarkiert. Auch die übrigen Verbindungswörter bleiben frei. Zum Ändern das Wort erneut antippen.'].forEach(x=>el('p',guide,x))
  el('p',guide,'Probe für Zustand: Aus „Ich will dich sehen“ wird „Will ich dich sehen?“ Auch im Nebensatz gibt es ein gebeugtes Verb, selbst wenn es ganz am Ende steht.')
  el('p',guide,'Lange Sätze werden in Übungsteile gegliedert. Die Prüfung berücksichtigt immer den ganzen Satz. Beim Wechsel der Aufteilung bleiben deine Markierungen erhalten.')
  let example=el('p',guide)
@@ -7752,7 +7775,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.2'
+const appVersion='2.8.3'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
