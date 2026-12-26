@@ -7268,7 +7268,27 @@ function commands(s,items){
  }
  return out
 }
+function exclamationRoles(s,items){
+ const marks=new Map()
+ for(let i=0;i<items.length;i++){
+  const raw=items[i][0],a=lower(raw),prev=lower(items[i-1]?.[0]||'')
+  const before=s.slice(i?items[i-1].index+items[i-1][0].length:0,items[i].index)
+  const after=s.slice(items[i].index+raw.length,items[i+1]?.index)
+  const detached=(!i||/[,;:!?…–—„«»"]/.test(before)||marks.get(i-1)===0)&&
+   (i===items.length-1||/[,;:!?.…–—]/.test(after))
+  const noun=/^[A-ZÄÖÜ]/.test(raw)&&!before.trim()&&/^(?:die|der|das|ein|einem|eines|eine|einer|einen|diese|dieser|dieses|keine|sein|ihr|mein|dein|unser|lautes|großes|freundliches|fröhliches|herzliches|kurzes|leises)$/.test(prev)
+  if(/^(?:hallo|hi|hey|moin|servus|tschüss|tschüs|huhu|ach|oh+|ah+|au|aha|ups|hurra|huch|wow|nanu|hoppla|na|tja|oje|ohje|aua|autsch|uff|puh+|pfui|igitt|ä+h+m*|hm+|mh+m*|hui|hach|boah|pff+|ui|juhu|prost|psst|bäh|ha|haha)$/.test(a)){
+   marks.set(i,noun?1:0)
+  }else if(/^(?:scheiße|scheisse|mist|verdammt|verflixt|verflucht|donnerwetter|quatsch|blödsinn|unsinn|wahnsinn|hilfe|bravo|schade|gott|himmel|hölle|teufel|mensch|klar|genau|ja|nein|okay|ok|also|doch|nun|gut|prima|super|toll|hoppsala)$/.test(a)){
+   if(noun)marks.set(i,1)
+   else if(detached)marks.set(i,0)
+   else if(/^(scheiße|scheisse)$/.test(a)&&prev==='ich'&&!before.trim())marks.set(i,2)
+  }
+ }
+ return marks
+}
 function judge(s,items,weights){
+ const exclamations=exclamationRoles(s,items)
  const commandsHere=commands(s,items)
  let words=items.map(t=>t[0]),w=i=>words[i]||'#',upper=x=>/^[A-ZÄÖÜ]/.test(x)
  let result=[],finite=false,previousVerb=0
@@ -7318,6 +7338,7 @@ function judge(s,items,weights){
   if(thanks(s,items,i)||articleWord.test(t))r=0
   if(commandsHere.has(i))r=2
   if(t==='bitte'&&commandsHere.size)r=0
+  if(exclamations.has(i))r=exclamations.get(i)
   if(r===2){finite=true;}
   if(r===2||r===3)previousVerb=r
   result.push(r)
@@ -7326,10 +7347,9 @@ function judge(s,items,weights){
  for(let j=0;j<words.length;j++){
   let raw=w(j),a=lower(raw),prev=lower(w(j-1)),next=lower(w(j+1))
   const gap=j?s.slice(items[j-1].index+w(j-1).length,items[j].index):''
-  const nounContext=upper(raw)&&!gap.trim()&&/^(?:das|ein|einem|eines|sein|ihr|mein|dein|unser|lautes|großes|freundliches|fröhliches|herzliches|kurzes|leises)$/.test(prev)
-  if(/^(?:hallo|hi|hey|moin|servus|tschüss|tschüs|huhu|ach|oh|au|aha|ups|hurra|huch|wow|nanu|hoppla|na|tja)$/.test(a)){
-   result[j]=nounContext?1:0;continue
-  }
+  if(/^(?:mein|dein|sein|unser|euer)(?:e|er|es|em|en)?$/.test(a)&&upper(w(j+1))&&(prev==='du'&&exclamations.get(j-2)===0||exclamations.get(j-1)===0)){result[j]=0;continue}
+  if(exclamations.has(j)){result[j]=exclamations.get(j);continue}
+  const nounContext=upper(raw)&&!gap.trim()&&articleWord.test(prev)
   if(/^(?:herr|herrn|frau)$/.test(a)&&upper(raw)){
    const title=upper(w(j+1))&&!personal.has(next)&&/^\s+$/.test(s.slice(items[j].index+raw.length,items[j+1]?.index))
    result[j]=title?0:1; if(!title&&result[j+1]===3&&next.endsWith("t")&&!result.includes(2)&&lookupForms.has(next))result[j+1]=2;continue
@@ -7416,8 +7436,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==281)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=281;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==282)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=282;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7732,7 +7752,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.1'
+const appVersion='2.8.2'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
