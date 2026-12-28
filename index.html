@@ -6686,7 +6686,7 @@ for(let x of items){let b=btn(p,x.title,()=>go('read',x.title),null,'item');b.re
 let t=document.createElement('textarea');t.innerHTML=(x.snippet||'').replace(/<[^>]*>/g,'');let s=el('span',b);for(let part of t.value.split(/([\p{L}\p{M}]+)/u))lower(part)===lower(q)?el('mark',s,part):s.append(part)}
 if(data.continue?.sroffset){let more=action(p,'Weitere Treffer',()=>{more.remove();articles(p,q,data.continue.sroffset)})}
 }catch{msg.remove();retry(p,()=>{p.replaceChildren();articles(p,q)})}}
-function words(p,s){let offset=0;const hints=detectIdioms(s);for(let part of s.split(/([\p{L}\p{M}]+)/u)){let pos=offset;offset+=part.length;if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);const hit=hints.find(h=>pos>=h.start&&pos<h.end)
+function words(p,s){let offset=0;const hints=detectIdioms(s);for(let part of s.split(/([\p{L}\p{M}]+(?:['’ʼ][sS](?!\p{L}))?)/u)){let pos=offset;offset+=part.length;if(!/\p{L}/u.test(part)){p.append(part);continue}let a=el('w',p,part);const hit=hints.find(h=>pos>=h.start&&pos<h.end)
  if(hit)a.classList.add('inPhrase')
  a.onclick=()=>{
  wordInText(part,s.slice(0,pos),s.slice(pos+part.length))
@@ -7063,9 +7063,28 @@ async function adjectiveChoice(k,raw,context){
  return {q:verb,d:await dictionary(verb),parts:partsFor(verb),reading:'Verb · Infinitiv',other:base,otherLabel:'Adjektiv'}
  return {q:base,d:await dictionary(base),parts:partsFor(base),reading:k===base?'Adjektiv':'Adjektiv · Grundform',other:verb,otherLabel:'Verb'}
 }
+const shortVerbs=new Map()
+for(const line of ['haben habe hast hat haben habt hatte hattest hatten hattet hätte hättest hätten hättet','sein bin bist ist sind seid war warst waren wart wäre wärst wären','werden werde wirst wird werden würde würdest würden','gehen gehe geht ging','geben gebe gib gibt gab','machen mache mach macht machst','sagen sage sag sagt sagst','sehen sehe sieh sieht siehst sah','wissen weiß weißt wusste','können kann kannst könnt','wollen will willst wollt','müssen muss musst','tun tu tue tut','finden finde find findet','glauben glaub glaube glaubt','nehmen nehme nehm nimm nimmt','schaffen schaffe schaff schafft','verstehen verstehe versteh versteht','lassen lasse lass lässt','bringen bring bringe bringt','heißen heißt','stehen steht','laufen läuft','passen passt','klappen klappt','kommen kommt','brauchen brauche braucht','reichen reicht']){
+ const [lemma,...forms]=line.split(' ')
+ for(const form of forms)shortVerbs.set(form,{form,lemma})
+}
+shortVerbs.set('hätt',{form:'hätte',lemma:'haben'})
+shortVerbs.set('hab',{form:'habe',lemma:'haben'})
+function shortSubject(raw){
+ return lower(raw).match(/^(ich|du|er|sie|wir|ihr|man)['’ʼ]s$/)?.[1]
+}
+function contraction(raw){
+ const match=lower(raw).match(/^([a-zäöüß]+)['’ʼ]s$/u)
+ if(match)return shortVerbs.get(match[1])
+ if(/^(habs|gibts|gehts|wars|ists|hats|hätts)$/.test(lower(raw)))return shortVerbs.get(lower(raw).slice(0,-1))
+}
 async function analyse(raw,context=''){
  let k=lower(raw),s=k==='abscnheidet'?'abschneidet':raw
  await readyForms
+ const pronoun=shortSubject(raw)
+ if(pronoun)return {q:pronoun,d:await dictionary(pronoun),parts:[pronoun,'es'],reading:'Kurzform · '+pronoun+' es'}
+ const c=contraction(raw)
+ if(c)return {q:c.lemma,d:await dictionary(c.lemma),parts:[c.form,'es'],reading:'Kurzform · '+c.form+' es · Infinitiv'}
  let pair=separated.get(k)
  if(pair)s=pair
  else if(/\s/.test(s))return {q:s,parts:[]}
@@ -7235,7 +7254,7 @@ async function roleModel(){
 }
 const roles=['Verbindung','Person','Zustand','Handlung']
 const hints=['Unmarkiert lassen','Nomen oder nicht reflexiv verwendetes Personalpronomen','Gebeugtes Verb, auch im Imperativ','Infinitiv oder Partizip im Verbgefüge']
-const tokenPattern=/\p{L}[\p{L}\p{M}]*(?:[-’']\p{L}[\p{L}\p{M}]*)*|\d+(?:[.,:]\d+)*/gu
+const tokenPattern=/\p{L}[\p{L}\p{M}]*(?:[-’'ʼ]\p{L}[\p{L}\p{M}]*)*|\d+(?:[.,:]\d+)*/gu
 function sentences(text){
  const output=[]
  let line=''
@@ -7322,6 +7341,7 @@ function exclamationRoles(s,items){
 }
 function judge(s,items,weights){
  const exclamations=exclamationRoles(s,items)
+ const short=items.map(t=>contraction(t[0]))
  const commandsHere=commands(s,items)
  let words=items.map(t=>t[0]),w=i=>words[i]||'#',upper=x=>/^[A-ZÄÖÜ]/.test(x)
  let result=[],finite=false,previousVerb=0
@@ -7372,6 +7392,7 @@ function judge(s,items,weights){
   if(commandsHere.has(i))r=2
   if(t==='bitte'&&commandsHere.size)r=0
   if(exclamations.has(i))r=exclamations.get(i)
+  if(short[i])r=2
   if(r===2){finite=true;}
   if(r===2||r===3)previousVerb=r
   result.push(r)
@@ -7419,6 +7440,12 @@ function judge(s,items,weights){
    subject=command='';start=i
   }
   if(/^(ich|du|wir|ihr|er|sie|es|man)$/.test(a)&&!(a==='ihr'&&upper(w(i+1))))subject=a
+  if(shortSubject(a)){subject=shortSubject(a);result[i]=1;continue}
+  if(short[i]){
+   result[i]=2
+   if(!subject&&/^(habe|hatte|hätte)$/.test(short[i].form)&&!['er','sie','es'].includes(low[i+1]))subject='ich'
+   continue
+  }
   if(commandsHere.has(i)||i===start&&/^(wasch|wasche|setz|setze|beeil|beeile|freu|freue|ruh|ruhe|merk|merke|zieh|ziehe|nimm|gönn|gönne|meld|melde|erinnere|konzentriere|entspann|entspanne|stell|stelle|wascht|setzt|beeilt|freut|ruht|merkt|zieht|nehmt|gönnt|meldet|erinnert|konzentriert|entspannt|stellt)$/.test(a)&&/^(dich|dir|euch)$/.test(low[i+1])){
    command=a.endsWith('t')&&!/^(halt|wart)$/.test(a)?'ihr':'du'
    subject='';result[i]=2
@@ -7492,8 +7519,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==283)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=283;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==285)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=285;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7604,6 +7631,8 @@ function practice(){
  glass.innerHTML='<svg viewBox="0 0 24 24"><path d="'+icons.search+'"/></svg>'
  let panel=el('div',box,'','roleChoices')
  el('small',panel,label+' · Wort '+(i+1))
+ const c=contraction(word)
+ if(c)el('small',panel,'Kurzform für „'+c.form+' es“. Markiere die Verbform.')
  const manual=btn(panel,'Als Person festlegen',()=>{
  if(g.marks[i]===4)g.marks[i]=1
  else g.marks[i]=4
@@ -7808,7 +7837,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.4'
+const appVersion='2.8.5'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
