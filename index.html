@@ -7035,10 +7035,20 @@ async function nounLookup(k,raw){
  }
 }
 const adjBases=new Set('nötig wichtig richtig billig ruhig fertig heilig steinig offen trocken schön gut schlecht leicht schwer klein groß neu lang kurz alt jung schnell langsam klar stark schwach breit tief fest weit frei sicher einfach sauber genau gleich passend notwendig'.split(' '))
+function possessiveBase(word){
+ const m=lower(word).match(/^(mein|dein|sein|ihr|unser|euer|eur)(?:e|em|er|en|es)?$/)
+ return m?.[1]==='eur'?'euer':m?.[1]
+}
 function meinContext(word,before,after){
  const a=lower(word)
- if(!/^mein(?:e|em|er|en|es)?$/.test(a))return ''
+ if(!possessiveBase(a))return ''
  const phrase=after.match(/^\s+(?:(?:sehr|wirklich|ganz|[a-zäöüß]+(?:en|em|er|es|e))\s+){0,4}([A-ZÄÖÜ]\p{L}*)/u)
+ if(!a.startsWith('mein')){
+  if(!phrase||/^(Sie|Ihnen|Ihr|Du|Ich|Wir|Er|Es)$/.test(phrase[1]))return ''
+  if(a==='ihr'&&/(?:^|\s)(?:schenk\w*|gibt|gebe|gab|zeigen|zeigt|zeige|bringt|bringe|brachte|schickt|schicke|schickte|kauft|kaufe|kaufte)\s*$/i.test(before))return 'recipient'
+  if(a==='ihr'&&/^\s+(?:seid|habt|könnt|müsst|werdet|wollt|sollt|dürft)\b/.test(after))return ''
+  return 'poss'
+ }
  const subject=/(?:^|\s)(?:ich|wir|sie)\s*$/i.test(before)
  if(a==='meine'&&/\bich\s*$/i.test(before)&&/^\s+(?:dass|das|es|den|die|der|ein|einen|meine|dich|ihn|Sie|du)\b/.test(after))return 'verb'
  if(a==='meinen'&&/^\s+(?:Sie|wir|sie)\b/.test(after))return 'verb'
@@ -7099,6 +7109,11 @@ async function analyse(raw,context=''){
  const verbal=context==='verb'||(k==='meinen'&&context!=='poss')
  const q=verbal?'meinen':'mein'
  return {q,d:await dictionary(q),parts:[],reading:verbal?'Verb · Infinitiv':'Possessivartikel · Grundform',other:verbal?'mein':'meinen',otherLabel:verbal?'Possessivartikel':'Verb'}
+ }
+ if(k==='sein'&&context==='verb')return {q:k,d:await dictionary(k),parts:[],reading:'Verb · Infinitiv'}
+ if(context==='poss'&&possessiveBase(k)){
+ const q=possessiveBase(k)
+ return {q,d:q==='sein'?null:await dictionary(q),parts:[],reading:'Possessivartikel · Grundform',poss:true}
  }
  const pronoun=shortSubject(raw)
  if(pronoun)return {q:pronoun,d:await dictionary(pronoun),parts:[pronoun,'es'],reading:'Kurzform · '+pronoun+' es'}
@@ -7211,7 +7226,7 @@ function definitions(p,q,d){
 async function results(p,raw,context){
  expressionLookup(p,raw)
  let status=el('div',p,'Wörterbuch wird durchsucht …','muted')
- let {q,d,parts,decl,participle,derived,noun,join,reading,other,otherLabel,alternatives=[]}=await analyse(raw,context)
+ let {q,d,parts,decl,participle,derived,noun,join,reading,poss,other,otherLabel,alternatives=[]}=await analyse(raw,context)
  if(!p.isConnected)return
  status.remove()
  if(reading)el('small',p,reading,'muted')
@@ -7219,6 +7234,10 @@ async function results(p,raw,context){
  let head=el('div',p,'','row')
  if(q!==raw){el('h2',head,q,'grow');saveBtn(head,q)}
  action(head,'Satzstudio',()=>go('practice'))
+ if(poss){
+ el('p',p,'Dieses Wort begleitet ein Nomen und drückt Zugehörigkeit aus. Im Satzstudio bleibt es unmarkiert.','sense')
+ if(q==='sein')action(p,'Verb · sein',()=>openWord('sein','verb'))
+ }
  if(other&&other!==q)action(p,otherLabel+' · '+other,()=>openWord(other,otherLabel==='Verb'?'verb':'adj'))
  for(let v of alternatives)action(p,'Auch Verbform von „'+v+'“',()=>openWord(v))
  if(!decl&&d?.bases?.length&&d.defs.length&&!d.verb){for(let x of d.bases)action(p,'Auch eine Form von „'+x+'“',()=>openWord(x))}
@@ -7251,7 +7270,9 @@ async function results(p,raw,context){
  if(!entry?.defs.length&&Object.hasOwn(localGloss,part))words(el('p',sub),localGloss[part]);else if(derived&&!entry?.defs.length)el('p',sub,part==='un-'?'Diese Vorsilbe verneint die Eigenschaft.':'Partizip II von „'+derived.verb+'“.')
  else definitions(sub,part,entry)}}
  }
- if(noun&&parts.length&&!d?.defs.length&&!Object.hasOwn(localGloss,q))el('p',p,'Die Bedeutungen der einzelnen Wortteile findest du oben.','muted')
+ if(poss&&q==='sein'){
+ words(el('p',p,'','sense'),'Beispiel: Er liebt sein Leben.')
+ }else if(noun&&parts.length&&!d?.defs.length&&!Object.hasOwn(localGloss,q))el('p',p,'Die Bedeutungen der einzelnen Wortteile findest du oben.','muted')
  else if(!d?.defs.length&&Object.hasOwn(localGloss,q))words(el('p',p,'','sense'),localGloss[q])
  else if(derived&&!d?.defs.length){illustrate(p,d?.pics,q);relations(p,d)}
  else if(!q.includes(' '))definitions(p,q,d);else if(!p.querySelector('.phraseBox')){let phrase=await dictionary(q);if(phrase?.defs.length)definitions(p,q,phrase)}
@@ -7360,7 +7381,7 @@ function exclamationRoles(s,items){
 }
 function judge(s,items,weights){
  const exclamations=exclamationRoles(s,items)
- const possessive=items.map(t=>/^mein(?:e|em|er|en|es)?$/i.test(t[0])?meinContext(t[0],s.slice(0,t.index),s.slice(t.index+t[0].length)):'')
+ const possessive=items.map(t=>possessiveBase(t[0])?meinContext(t[0],s.slice(0,t.index),s.slice(t.index+t[0].length)):'')
  const short=items.map(t=>contraction(t[0]))
  const commandsHere=commands(s,items)
  let words=items.map(t=>t[0]),w=i=>words[i]||'#',upper=x=>/^[A-ZÄÖÜ]/.test(x)
@@ -7413,6 +7434,9 @@ function judge(s,items,weights){
   if(t==='bitte'&&commandsHere.size)r=0
   if(exclamations.has(i))r=exclamations.get(i)
   if(short[i])r=2
+  if(!finite&&!upper(raw)&&known&&!infinitives.has(t)&&/(?:t|st)$/.test(t)&&/^(und|oder)$/.test(n)&&
+     !/^(?:ge|be|ver|ent|er|zer|miss)/.test(t)&&
+     /(?:^|[,;])\s*(?:der|die|das|den|welche[rns]?|weil|dass|wenn)\s/i.test(s.slice(0,items[i].index).split(/(?=[,;])/).at(-1)))r=2
   if(i===2&&possessive[0]==='poss'&&upper(w(1))&&!upper(raw)&&r===3&&/(?:t|en)$/.test(t)&&!finite)r=2
   if(possessive[i]==='poss'){commandsHere.delete(i);r=0}
   else if(possessive[i]==='verb'&&t==='meine')r=2
@@ -7432,6 +7456,7 @@ function judge(s,items,weights){
    result[j]=title?0:1; if(!title&&result[j+1]===3&&next.endsWith("t")&&!result.includes(2)&&lookupForms.has(next))result[j+1]=2;continue
   }
   if(thanks(s,items,j)||articleWord.test(a)){result[j]=0;continue}
+  if(possessive[j]==='recipient'){result[j]=1;continue}
   if(possessive[j]==='poss'){result[j]=0;continue}
   if(commandsHere.has(j)){result[j]=2;continue}
   if(a==='bitte'&&commandsHere.size){result[j]=0;continue}
@@ -7543,8 +7568,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==286)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=286;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==287)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=287;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7861,7 +7886,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.6'
+const appVersion='2.8.7'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
