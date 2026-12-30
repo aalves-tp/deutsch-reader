@@ -7293,7 +7293,7 @@ async function roleModel(){
  return modelPromise
 }
 const roles=['Verbindung','Person','Zustand','Handlung']
-const hints=['Unmarkiert lassen','Nomen oder nicht reflexiv verwendetes Personalpronomen','Gebeugtes Verb, auch im Imperativ','Infinitiv oder Partizip im Verbgefüge']
+const hints=['Unmarkiert lassen','Nomen, Personalpronomen oder selbstständiges „das“','Gebeugtes Verb, auch im Imperativ','Infinitiv oder Partizip im Verbgefüge']
 const tokenPattern=/\p{L}[\p{L}\p{M}]*(?:[-’'ʼ]\p{L}[\p{L}\p{M}]*)*|\d+(?:[.,:]\d+)*/gu
 function sentences(text){
  const output=[]
@@ -7508,6 +7508,18 @@ function judge(s,items,weights){
   if(!actor&&result[i+1]===2)actor=low[i+2]
   result[i]=actor===target?0:1
  }
+ // „Das“ kann eine ganze Nominalgruppe vertreten.
+ for(let i=0;i<low.length;i++){
+  if(low[i]!=='das')continue
+  const tail=s.slice(items[i].index+items[i][0].length)
+  const next=low[i+1]||''
+  const before=i?s.slice(items[i-1].index+w(i-1).length,items[i].index):''
+  const relative=/,\s*$/.test(before)&&i>0&&upper(w(i-1))&&/^(ich|du|er|sie|es|wir|ihr|man|mir|dir|uns|euch)$/.test(next)
+  const standalone=/^\s*(?:$|[,.!?;:…„“»«"])/.test(tail)||
+   /^(ist|war|wäre|sei|sind|waren|wird|wurde|hat|hatte|hätte|kann|soll|muss|darf|will|macht|heißt|bedeutet|gilt|stimmt|geht|ein|eine|einen|einem|einer|kein|keine|der|die|das|den|dem|mein|dein|sein|ich|du|er|sie|es|wir|ihr|man)$/.test(next)
+  const noun=/^\s+(?:(?:sehr|besonders|ganz|noch|nicht|bereits|zu|wirklich|[a-zäöüß]+e)\s+){0,6}[A-ZÄÖÜ]\p{L}*/u.test(tail)
+  result[i]=relative?0:standalone||!noun?1:0
+ }
  return result
 }
 function knownAdverb(a){return /^(heute|gestern|morgen|später|bald|vielleicht|immer|oft|manchmal|selten|nie|gerne|gern|leider|plötzlich|deshalb|darum|trotzdem|zuerst|schon|auch|jetzt|danach|hier|dort|nun|endlich|so|wie|wohin|weshalb|wieso|wem|wen|wessen|warum|wer|was|wann|wo)$/.test(a)}
@@ -7568,8 +7580,8 @@ if(!draft.rules||draft.rules<22){
  draft.groups=regroup(draft.groups.map(g=>g.s),draft.mode,draft.groups)
  draft.rules=22
 }
-if(draft.rules!==287)for(let g of draft.groups)g.ok=false
-function keepExercise(){draft.rules=287;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
+if(draft.rules!==288)for(let g of draft.groups)g.ok=false
+function keepExercise(){draft.rules=288;try{sessionStorage.setItem(exerciseKey,JSON.stringify(draft))}catch{}}
 function practice(){
  const root=el('div',main,'','workbook')
  const heading=el('div',root,'','row')
@@ -7592,7 +7604,7 @@ function practice(){
  for(let i=1;i<=3;i++)el('span',legend,roles[i],'role r'+i)
  let guide=el('details',root,'','rules')
  el('summary',guide,'So wird markiert')
- ;['Person · Personalpronomen und alle Nomen, auch Eigennamen und substantivierte Verben oder Adjektive. Artikel, Verschmelzungen wie „fürs“, gewöhnliche Adjektive und Reflexivpronomen bleiben frei. In „Ich wasche mich“ bleibt „mich“ frei. In „Er sieht mich“ zählt „mich“ als Person.','Zustand · Das gebeugte Verb jedes Teilsatzes, auch ein Hilfs- oder Modalverb. Aufforderungen stehen ebenfalls in dieser Kategorie: „Folge uns und entdecke unsere offenen Stellen.“ Markiere „Folge“ und „entdecke“ als Zustand.','Handlung · Weitere Verben im Infinitiv oder Partizip.','Fragewörter wie was, wer, wann, wo, wie, warum und welche bleiben in dieser Übung unmarkiert. Auch die übrigen Verbindungswörter bleiben frei. Zum Ändern das Wort erneut antippen.'].forEach(x=>el('p',guide,x))
+ ;['Person · Personalpronomen und alle Nomen, auch Eigennamen und substantivierte Verben oder Adjektive. In „Das ist das Buch“ zählt nur das erste „das“ als Person. Artikel, Verschmelzungen wie „fürs“, gewöhnliche Adjektive und Reflexivpronomen bleiben frei. In „Ich wasche mich“ bleibt „mich“ frei. In „Er sieht mich“ zählt „mich“ als Person.','Zustand · Das gebeugte Verb jedes Teilsatzes, auch ein Hilfs- oder Modalverb. Aufforderungen stehen ebenfalls in dieser Kategorie: „Folge uns und entdecke unsere offenen Stellen.“ Markiere „Folge“ und „entdecke“ als Zustand.','Handlung · Weitere Verben im Infinitiv oder Partizip.','Fragewörter wie was, wer, wann, wo, wie, warum und welche bleiben in dieser Übung unmarkiert. Auch die übrigen Verbindungswörter bleiben frei. Zum Ändern das Wort erneut antippen.'].forEach(x=>el('p',guide,x))
  el('p',guide,'Probe für Zustand: Aus „Ich will dich sehen“ wird „Will ich dich sehen?“ Auch im Nebensatz gibt es ein gebeugtes Verb, selbst wenn es ganz am Ende steht.')
  el('p',guide,'Lange Sätze werden in Übungsteile gegliedert. Die Prüfung berücksichtigt immer den ganzen Satz. Beim Wechsel der Aufteilung bleiben deine Markierungen erhalten.')
  let example=el('p',guide)
@@ -7886,7 +7898,7 @@ function expressionLookup(p,raw){
  expressionBody(panel,title,lower(title)!==key)
 }
 
-const appVersion='2.8.7'
+const appVersion='2.8.8'
 document.getElementById('release').textContent='Leseblatt · Version '+appVersion+(typeof trailBar==='function'&&typeof openWord==='function'?' · Wortketten':' · Wortketten fehlen')
 render()
 </script></body></html>
